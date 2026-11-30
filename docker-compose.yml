@@ -1,0 +1,8 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    # Port de l'hôte configurable dans .env, 8000 par défaut
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"

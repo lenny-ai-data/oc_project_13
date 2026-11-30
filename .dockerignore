@@ -1,0 +1,8 @@
+# Exclus du contexte de build Docker
+.git
+.venv
+.env
+**/__pycache__
+livrables/
+projet/
+CONSIGNE.md
