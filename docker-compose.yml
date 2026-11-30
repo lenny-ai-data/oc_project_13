@@ -6,3 +6,6 @@ services:
     # Port de l'hôte configurable dans .env, 8000 par défaut
     ports:
       - "${BACKEND_PORT:-8000}:8000"
+    # Secrets lus dans .env
+    environment:
+      - LICHESS_TOKEN=${LICHESS_TOKEN}
