@@ -1,0 +1,15 @@
+[project]
+name = "p13"
+version = "0.1.0"
+description = "Agent IA d'apprentissage des ouvertures aux échecs (POC FFE)"
+readme = "README.md"
+authors = [{ name = "L. Jacquinot" }]
+requires-python = ">=3.13"
+dependencies = [
+    # API
+    "fastapi>=0.165.0",
+    "uvicorn>=0.55.0",
+]
+
+[tool.uv]
+package = false
