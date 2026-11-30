@@ -1,0 +1,25 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Secrets (clés d'API, mots de passe des bases)
+.env
+*.env
+
+# Logs et couverture des tests
+logs/
+.coverage
+
+
+# Donnees, livrables et suivi
+data/
+livrables/
+projet/
+CONSIGNE.md
