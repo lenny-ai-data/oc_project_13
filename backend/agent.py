@@ -1,4 +1,7 @@
-"""Agent LangGraph : le LLM Mistral choisit les outils (Lichess, Stockfish) puis conseille le joueur."""
+"""Agent LangGraph : le LLM Mistral choisit les outils (Lichess, Stockfish) puis conseille le joueur.
+
+La conversation de chaque partie (thread_id) est mémorisée dans MongoDB.
+"""
 
 # --- IMPORT MODULES ----------------------------------
 import os
@@ -8,9 +11,12 @@ import httpx
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 from langchain_mistralai import ChatMistralAI
+from langgraph.checkpoint.mongodb import MongoDBSaver
 from langgraph.errors import GraphRecursionError
 from langgraph.graph import START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
 from services.board import validate_fen
 from services.engine import EngineError, evaluate_position
 from services.lichess import LichessError, get_theory_moves
@@ -23,6 +29,10 @@ REASONING_EFFORT = "low"
 TIMEOUT_SECONDS = 60
 # Nombre maximal d'étapes du graphe, pour éviter une boucle sans fin
 RECURSION_LIMIT = 10
+# Mémoire
+DEFAULT_MONGODB_URI = "mongodb://localhost:27017"
+MONGODB_DB = "agent_memory"
+MONGODB_TIMEOUT_MS = 5000
 
 DEFAULT_QUESTION = "Quels coups me conseilles-tu dans cette position ?"
 
@@ -81,8 +91,8 @@ def describe_position(board: chess.Board) -> str:
     )
 
 
-def build_graph():
-    """Construit le graphe : nœud agent (LLM) <-> nœud tools, jusqu'à la réponse finale."""
+def build_graph(checkpointer: MongoDBSaver):
+    """Construit le graphe : nœud agent (LLM) <-> nœud tools, état sauvegardé par le checkpointer."""
     model = os.getenv("MISTRAL_MODEL", DEFAULT_MODEL)
     llm = ChatMistralAI(
         model=model,
@@ -93,8 +103,9 @@ def build_graph():
     llm_with_tools = llm.bind_tools(TOOLS)
 
     def call_model(state: MessagesState) -> dict:
-        """Le LLM répond directement ou demande un outil."""
-        response = llm_with_tools.invoke(state["messages"])
+        """Le LLM répond directement ou demande un outil ; le prompt système n'est pas mémorisé."""
+        messages = [SystemMessage(SYSTEM_PROMPT)] + state["messages"]
+        response = llm_with_tools.invoke(messages)
         return {"messages": [response]}
 
     graph = StateGraph(MessagesState)
@@ -104,25 +115,39 @@ def build_graph():
     # Vers "tools" si le LLM demande un outil, sinon fin du graphe
     graph.add_conditional_edges("agent", tools_condition)
     graph.add_edge("tools", "agent")
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
-def run_agent(board: chess.Board, question: str) -> dict:
-    """Pose la question à l'agent pour cette position, retourne sa réponse et les outils utilisés."""
-    messages = [
-        SystemMessage(SYSTEM_PROMPT),
-        HumanMessage(f"{describe_position(board)}\n\nQuestion : {question}"),
-    ]
+def last_turn(messages: list) -> list:
+    """Messages du dernier échange : la dernière question du joueur et tout ce qui suit."""
+    last_question = 0
+    for index, message in enumerate(messages):
+        if isinstance(message, HumanMessage):
+            last_question = index
+    return messages[last_question:]
+
+
+def run_agent(board: chess.Board, question: str, thread_id: str) -> dict:
+    """Pose la question à l'agent dans la conversation thread_id ; retourne sa réponse et les outils utilisés."""
+    question_message = HumanMessage(f"{describe_position(board)}\n\nQuestion : {question}")
+    config = {"configurable": {"thread_id": thread_id}, "recursion_limit": RECURSION_LIMIT}
+    mongodb_uri = os.getenv("MONGODB_URI", DEFAULT_MONGODB_URI)
 
     try:
-        graph = build_graph()
-        result = graph.invoke({"messages": messages}, {"recursion_limit": RECURSION_LIMIT})
+        with MongoClient(mongodb_uri, serverSelectionTimeoutMS=MONGODB_TIMEOUT_MS) as client:
+            checkpointer = MongoDBSaver(client, db_name=MONGODB_DB)
+            graph = build_graph(checkpointer)
+            # Seule la nouvelle question est envoyée, l'historique est rechargé depuis MongoDB
+            result = graph.invoke({"messages": [question_message]}, config)
     except httpx.HTTPError as error:
         raise AgentError(f"Erreur d'appel à l'API Mistral : {error}") from error
+    except PyMongoError as error:
+        raise AgentError("La base MongoDB de la mémoire est indisponible") from error
     except GraphRecursionError as error:
         raise AgentError("L'agent n'a pas conclu dans le nombre d'étapes autorisé") from error
 
-    tools_used = [message.name for message in result["messages"] if isinstance(message, ToolMessage)]
+    turn = last_turn(result["messages"])
+    tools_used = [message.name for message in turn if isinstance(message, ToolMessage)]
     # .text garde la réponse finale, sans le bloc de raisonnement du modèle
     answer = result["messages"][-1].text
     return {"answer": answer, "tools_used": tools_used}

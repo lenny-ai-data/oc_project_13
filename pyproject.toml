@@ -16,6 +16,7 @@ dependencies = [
     # Agent
     "langgraph>=1.2.24",
     "langchain-mistralai>=1.2.0",
+    "langgraph-checkpoint-mongodb>=0.5.1",
 ]
 
 [tool.uv]

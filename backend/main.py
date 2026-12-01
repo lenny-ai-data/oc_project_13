@@ -1,6 +1,8 @@
 """API FastAPI de l'agent IA d'ouvertures aux échecs."""
 
 # --- IMPORT MODULES ----------------------------------
+import uuid
+
 import chess
 from agent import DEFAULT_QUESTION, AgentError, run_agent
 from fastapi import APIRouter, FastAPI, HTTPException
@@ -19,6 +21,8 @@ class AgentRequest(BaseModel):
 
     fen: str
     question: str = DEFAULT_QUESTION
+    # Identifiant de la conversation
+    thread_id: str | None = None
 
 
 # --- FONCTIONS ----------------------------------
@@ -66,13 +70,15 @@ def evaluate(fen: str) -> dict:
 def ask_agent(request: AgentRequest) -> dict:
     """Interroge l'agent : il choisit ses outils puis rédige un conseil pour la position."""
     board = parse_fen(request.fen)
+    # Nouvelle conversation si le client n'en fournit pas
+    thread_id = request.thread_id or uuid.uuid4().hex
 
     try:
-        result = run_agent(board, request.question)
+        result = run_agent(board, request.question, thread_id)
     except AgentError as error:
         raise HTTPException(status_code=502, detail=str(error))
 
-    return {"fen": board.fen(), **result}
+    return {"fen": board.fen(), "thread_id": thread_id, **result}
 
 
 # --- MAIN ----------------------------------
