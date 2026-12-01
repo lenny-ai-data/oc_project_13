@@ -12,6 +12,7 @@ dependencies = [
     # Échecs et services externes
     "chess>=1.11.2",
     "httpx>=0.29.0",
+    "stockfish>=5.2.0",
 ]
 
 [tool.uv]
