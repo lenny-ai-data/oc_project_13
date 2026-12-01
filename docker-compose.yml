@@ -6,7 +6,8 @@ services:
     # Port de l'hôte configurable dans .env, 8000 par défaut
     ports:
       - "${BACKEND_PORT:-8000}:8000"
-    # Token lu dans .env, chemin du moteur installé dans l'image
+    # Clés lues dans .env, chemin du moteur installé dans l'image
     environment:
       - LICHESS_TOKEN=${LICHESS_TOKEN}
+      - MISTRAL_API_KEY=${MISTRAL_API_KEY}
       - STOCKFISH_PATH=/usr/games/stockfish

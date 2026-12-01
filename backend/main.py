@@ -2,7 +2,9 @@
 
 # --- IMPORT MODULES ----------------------------------
 import chess
+from agent import DEFAULT_QUESTION, AgentError, run_agent
 from fastapi import APIRouter, FastAPI, HTTPException
+from pydantic import BaseModel
 from services.board import validate_fen
 from services.engine import EngineError, evaluate_position
 from services.lichess import LichessError, get_theory_moves
@@ -10,6 +12,13 @@ from services.lichess import LichessError, get_theory_moves
 # --- CONSTANTES ----------------------------------
 app = FastAPI(title="Agent IA ouvertures FFE")
 router = APIRouter(prefix="/api/v1")
+
+
+class AgentRequest(BaseModel):
+    """Corps de la requête envoyée à l'agent."""
+
+    fen: str
+    question: str = DEFAULT_QUESTION
 
 
 # --- FONCTIONS ----------------------------------
@@ -51,6 +60,19 @@ def evaluate(fen: str) -> dict:
         raise HTTPException(status_code=503, detail=str(error))
 
     return {"fen": board.fen(), **analysis}
+
+
+@router.post("/agent")
+def ask_agent(request: AgentRequest) -> dict:
+    """Interroge l'agent : il choisit ses outils puis rédige un conseil pour la position."""
+    board = parse_fen(request.fen)
+
+    try:
+        result = run_agent(board, request.question)
+    except AgentError as error:
+        raise HTTPException(status_code=502, detail=str(error))
+
+    return {"fen": board.fen(), **result}
 
 
 # --- MAIN ----------------------------------
