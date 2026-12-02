@@ -9,7 +9,27 @@ dependencies = [
     # API
     "fastapi>=0.165.0",
     "uvicorn>=0.55.0",
+    # Échecs et services externes
+    "chess>=1.11.2",
+    "httpx>=0.29.0",
+    "stockfish>=5.2.0",
+    # Agent
+    "langgraph>=1.2.24",
+    "langchain-mistralai>=1.2.0",
+    "langgraph-checkpoint-mongodb>=0.5.1",
 ]
 
 [tool.uv]
 package = false
+
+[dependency-groups]
+dev = [
+    # Tests
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+]
+
+[tool.pytest.ini_options]
+# Modules du backend importables comme dans le conteneur (main, agent, services)
+pythonpath = ["backend"]
+testpaths = ["tests"]

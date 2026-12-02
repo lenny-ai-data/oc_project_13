@@ -6,3 +6,23 @@ services:
     # Port de l'hôte configurable dans .env, 8000 par défaut
     ports:
       - "${BACKEND_PORT:-8000}:8000"
+    # Clés lues dans .env, chemin du moteur installé dans l'image
+    environment:
+      - LICHESS_TOKEN=${LICHESS_TOKEN}
+      - MISTRAL_API_KEY=${MISTRAL_API_KEY}
+      - STOCKFISH_PATH=/usr/games/stockfish
+      - MONGODB_URI=mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017
+    depends_on:
+      - mongodb
+
+  # Mémoire de l'agent, joignable seulement depuis le réseau Docker (aucun port publié)
+  mongodb:
+    image: mongo:8.0
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_USER}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
+    volumes:
+      - mongo-data:/data/db
+
+volumes:
+  mongo-data:

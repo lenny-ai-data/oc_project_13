@@ -1,0 +1,53 @@
+"""Tests des endpoints FastAPI, services simulés."""
+
+# --- IMPORT MODULES ----------------------------------
+import main
+from fastapi.testclient import TestClient
+
+# --- CONSTANTES ----------------------------------
+START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+client = TestClient(main.app)
+
+
+# --- FONCTIONS ----------------------------------
+def test_healthcheck_and_invalid_fen():
+    """L'API répond ; un FEN invalide est refusé en 400 sur chaque endpoint."""
+    assert client.get("/api/v1/healthcheck").json() == {"status": "ok"}
+
+    assert client.get("/api/v1/moves/abc").status_code == 400
+    assert client.get("/api/v1/evaluate/abc").status_code == 400
+    assert client.post("/api/v1/agent", json={"fen": "abc"}).status_code == 400
+
+
+def test_endpoints_with_mocked_services(monkeypatch):
+    """Les endpoints renvoient le résultat des services ; l'agent crée un thread_id s'il manque."""
+    monkeypatch.setattr(main, "get_theory_moves", lambda fen: {"opening": None, "moves": []})
+    monkeypatch.setattr(main, "evaluate_position", lambda board: {"evaluation": {"type": "cp", "value": 39}})
+    monkeypatch.setattr(main, "run_agent", lambda board, question, thread_id: {"answer": "ok", "tools_used": []})
+
+    response = client.get(f"/api/v1/moves/{START_FEN}")
+    assert response.status_code == 200
+    assert response.json()["moves"] == []
+
+    response = client.get(f"/api/v1/evaluate/{START_FEN}")
+    assert response.json()["evaluation"]["value"] == 39
+
+    first = client.post("/api/v1/agent", json={"fen": START_FEN}).json()
+    assert len(first["thread_id"]) == 32
+    following = client.post("/api/v1/agent", json={"fen": START_FEN, "thread_id": "partie-1"}).json()
+    assert following["thread_id"] == "partie-1"
+
+    # Panne d'un service -> 502 pour Lichess et l'agent, 503 pour le moteur
+    def raise_error(error):
+        def fake_service(*args):
+            raise error
+
+        return fake_service
+
+    monkeypatch.setattr(main, "get_theory_moves", raise_error(main.LichessError("panne")))
+    monkeypatch.setattr(main, "evaluate_position", raise_error(main.EngineError("panne")))
+    monkeypatch.setattr(main, "run_agent", raise_error(main.AgentError("panne")))
+    assert client.get(f"/api/v1/moves/{START_FEN}").status_code == 502
+    assert client.get(f"/api/v1/evaluate/{START_FEN}").status_code == 503
+    assert client.post("/api/v1/agent", json={"fen": START_FEN}).status_code == 502
