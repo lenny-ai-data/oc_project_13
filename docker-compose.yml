@@ -12,8 +12,10 @@ services:
       - MISTRAL_API_KEY=${MISTRAL_API_KEY}
       - STOCKFISH_PATH=/usr/games/stockfish
       - MONGODB_URI=mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017
+      - MILVUS_URI=http://milvus:19530
     depends_on:
       - mongodb
+      - milvus
 
   # Mémoire de l'agent, joignable seulement depuis le réseau Docker (aucun port publié)
   mongodb:
