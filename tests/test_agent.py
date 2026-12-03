@@ -41,6 +41,18 @@ def test_describe_position():
     assert "Nf3" in description
 
 
+def test_opening_knowledge(monkeypatch):
+    """L'outil RAG renvoie les extraits trouvés, ou l'erreur au LLM au lieu de faire échouer l'agent."""
+    monkeypatch.setattr(agent, "search_articles", lambda query, limit: [{"title": "Gambit Evans"}])
+    assert agent.opening_knowledge.invoke({"query": "gambit Evans"}) == {"extracts": [{"title": "Gambit Evans"}]}
+
+    def raise_error(query, limit):
+        raise agent.RagError("Milvus indisponible")
+
+    monkeypatch.setattr(agent, "search_articles", raise_error)
+    assert agent.opening_knowledge.invoke({"query": "gambit Evans"}) == {"error": "Milvus indisponible"}
+
+
 def test_graph_uses_tool_and_remembers_conversation(monkeypatch):
     """Le graphe exécute l'outil demandé par le LLM, puis garde l'historique du même thread_id."""
     fake_llm = FakeLLM()

@@ -1,9 +1,10 @@
-"""Tests des services métier : validation FEN, Lichess (réseau simulé), Stockfish."""
+"""Tests des services métier : validation FEN, Lichess (réseau simulé), Stockfish, RAG (Milvus simulé)."""
 
 # --- IMPORT MODULES ----------------------------------
 import httpx
 import pytest
-from services import lichess
+from pymilvus import MilvusException
+from services import lichess, rag
 from services.board import validate_fen
 from services.engine import EngineError, evaluate_position
 
@@ -21,6 +22,32 @@ def fake_response(status_code: int, json: dict | None = None) -> httpx.Response:
     """Réponse HTTP factice, liée à une requête pour que raise_for_status fonctionne."""
     request = httpx.Request("GET", lichess.EXPLORER_URL)
     return httpx.Response(status_code, json=json, request=request)
+
+
+class FakeEmbeddings:
+    """Embeddings simulés : un vecteur fixe, sans appel à Mistral."""
+
+    def __init__(self, **kwargs):
+        pass
+
+    def embed_query(self, query):
+        return [0.1, 0.2, 0.3]
+
+
+class FakeMilvusClient:
+    """Client Milvus simulé : renvoie un seul résultat, au format de pymilvus."""
+
+    def __init__(self, uri):
+        pass
+
+    def load_collection(self, collection):
+        pass
+
+    def search(self, collection, vectors, limit, output_fields):
+        return [[{"distance": 0.87654, "entity": {"title": "Gambit Evans", "section": "Histoire"}}]]
+
+    def close(self):
+        pass
 
 
 def test_validate_fen():
@@ -71,3 +98,18 @@ def test_evaluate_position_without_engine(monkeypatch):
     monkeypatch.setenv("STOCKFISH_PATH", "/chemin/inexistant/stockfish")
     with pytest.raises(EngineError, match="introuvable"):
         evaluate_position(validate_fen(START_FEN))
+
+
+def test_search_articles(monkeypatch):
+    """Les résultats Milvus sont aplatis avec un score arrondi ; Milvus indisponible lève une RagError."""
+    monkeypatch.setattr(rag, "MistralAIEmbeddings", FakeEmbeddings)
+    monkeypatch.setattr(rag, "MilvusClient", FakeMilvusClient)
+    results = rag.search_articles("gambit Evans")
+    assert results == [{"score": 0.877, "title": "Gambit Evans", "section": "Histoire"}]
+
+    def unavailable_milvus(uri):
+        raise MilvusException(message="hors ligne")
+
+    monkeypatch.setattr(rag, "MilvusClient", unavailable_milvus)
+    with pytest.raises(rag.RagError, match="indisponible"):
+        rag.search_articles("gambit Evans")
