@@ -11,12 +11,17 @@ P13/
 │   ├── Dockerfile        # image de l'API (Python 3.13 + uv + Stockfish)
 │   ├── main.py           # application FastAPI (endpoints)
 │   ├── agent.py          # agent LangGraph (Mistral + outils + mémoire MongoDB)
-│   └── services/
-│       ├── board.py      # validation des positions FEN (python-chess)
-│       ├── lichess.py    # coups théoriques (explorer Lichess, base masters)
-│       └── engine.py     # évaluation par le moteur Stockfish
+│   ├── services/
+│   │   ├── board.py      # validation des positions FEN (python-chess)
+│   │   ├── lichess.py    # coups théoriques (explorer Lichess, base masters)
+│   │   ├── engine.py     # évaluation par le moteur Stockfish
+│   │   └── rag.py        # recherche vectorielle dans Milvus
+│   └── rag/
+│       ├── collect_wikipedia.py  # collecte des articles Wikipédia FR sur les ouvertures
+│       └── index_wikipedia.py    # découpage, embeddings mistral-embed, chargement dans Milvus
+├── data/                 # articles collectés (non versionné)
 ├── tests/                # tests pytest, sans réseau
-├── docker-compose.yml    # services backend et mongodb
+├── docker-compose.yml    # services backend, mongodb, milvus (+ etcd, minio)
 ├── .env.example          # variables d'environnement à copier dans .env
 ├── pyproject.toml        # dépendances Python (uv)
 └── uv.lock
@@ -47,6 +52,7 @@ Renseigner ensuite dans `.env` :
 | GET | `/api/v1/healthcheck` | vérifie que l'API répond |
 | GET | `/api/v1/moves/{fen}` | ouverture et coups théoriques joués par les maîtres (Lichess) |
 | GET | `/api/v1/evaluate/{fen}` | évaluation Stockfish (point de vue des Blancs) et meilleur coup |
+| GET | `/api/v1/vector-search?query=...&limit=5` | extraits d'articles Wikipédia les plus proches de la requête (ex. une ouverture) |
 | POST | `/api/v1/agent` | conseil de l'agent ; corps `{"fen", "question", "thread_id"}`, seul `fen` est obligatoire |
 
 L'agent renvoie un `thread_id` : le renvoyer dans la requête suivante pour continuer la même conversation.
@@ -61,6 +67,17 @@ curl http://localhost:8000/api/v1/healthcheck
 ```
 
 Documentation interactive (Swagger) : http://localhost:8000/docs
+
+Constituer la base de connaissances du RAG (une fois, Milvus démarré) :
+
+```powershell
+# Collecte des articles Wikipédia FR dans data/wikipedia/articles.json (environ 5 min)
+uv run python backend/rag/collect_wikipedia.py
+# Découpage, embeddings mistral-embed et chargement dans Milvus (collection recréée)
+uv run --env-file .env python backend/rag/index_wikipedia.py
+```
+
+Les textes viennent de Wikipédia (licence CC BY-SA 4.0) : chaque extrait garde l'URL de son article.
 
 Lancer les tests avec la couverture :
 
