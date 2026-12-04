@@ -11,6 +11,7 @@ from services.board import validate_fen
 from services.engine import EngineError, evaluate_position
 from services.lichess import LichessError, get_theory_moves
 from services.rag import DEFAULT_LIMIT, RagError, search_articles
+from services.youtube import YoutubeError, search_videos
 
 # --- CONSTANTES ----------------------------------
 app = FastAPI(title="Agent IA ouvertures FFE")
@@ -76,6 +77,17 @@ def vector_search(query: str, limit: int = DEFAULT_LIMIT) -> dict:
         raise HTTPException(status_code=503, detail=str(error))
 
     return {"query": query, "results": results}
+
+
+@router.get("/videos/{opening}")
+def videos(opening: str) -> dict:
+    """Retourne des vidéos YouTube explicatives sur l'ouverture ; liste vide si aucune ne passe le filtre."""
+    try:
+        found = search_videos(opening)
+    except YoutubeError as error:
+        raise HTTPException(status_code=502, detail=str(error))
+
+    return {"opening": opening, "videos": found}
 
 
 @router.post("/agent")
