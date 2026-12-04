@@ -1,4 +1,4 @@
-"""Agent LangGraph : le LLM Mistral choisit les outils (Lichess, Stockfish, Wikipédia) puis conseille le joueur.
+"""Agent LangGraph : le LLM Mistral choisit les outils (Lichess, Stockfish, Wikipédia, YouTube) puis conseille le joueur.
 
 La conversation de chaque partie (thread_id) est mémorisée dans MongoDB.
 """
@@ -21,6 +21,7 @@ from services.board import validate_fen
 from services.engine import EngineError, evaluate_position
 from services.lichess import LichessError, get_theory_moves
 from services.rag import RagError, search_articles
+from services.youtube import YoutubeError, search_videos
 
 # --- CONSTANTES ----------------------------------
 # LLM
@@ -48,13 +49,16 @@ Méthode :
   évalue alors la position avec l'outil stockfish_evaluation.
 - Pour expliquer les idées de l'ouverture (plans, pièges, histoire), cherche son nom
   avec l'outil opening_knowledge et appuie-toi sur ces extraits plutôt que sur ta mémoire.
+- Quand l'ouverture est connue, propose des vidéos avec l'outil opening_videos,
+  en lui passant le nom anglais de l'ouverture donné par lichess_theory.
 - N'appelle jamais deux fois le même outil : ses résultats restent valables.
   Dès que tu as les informations nécessaires, rédige ta réponse.
 - Ne propose jamais un coup absent de la liste des coups légaux.
 
 Réponse : en français, en notation algébrique (ex. Cf3, Fc4), claire et pédagogique,
 en quelques paragraphes courts. Cite le nom de l'ouverture quand il est connu,
-et l'URL de l'article Wikipédia utilisé."""
+et l'URL de l'article Wikipédia utilisé. Termine par les vidéos proposées (titre et lien),
+ou indique simplement qu'aucune vidéo n'a été trouvée."""
 
 
 # --- FONCTIONS ----------------------------------
@@ -91,7 +95,22 @@ def opening_knowledge(query: str) -> dict:
         return {"error": str(error)}
 
 
-TOOLS = [lichess_theory, stockfish_evaluation, opening_knowledge]
+@tool
+def opening_videos(opening: str) -> dict:
+    """Vidéos YouTube explicatives sur une ouverture, recherchées par son nom anglais (ex. Italian Game)."""
+    try:
+        videos = search_videos(opening)
+    except YoutubeError as error:
+        return {"error": str(error)}
+
+    # Seuls le titre, la chaîne et le lien sont utiles au LLM
+    summaries = []
+    for video in videos:
+        summaries.append({"title": video["title"], "channel": video["channel"], "url": video["url"]})
+    return {"videos": summaries}
+
+
+TOOLS = [lichess_theory, stockfish_evaluation, opening_knowledge, opening_videos]
 
 
 def describe_position(board: chess.Board) -> str:
