@@ -25,6 +25,7 @@ def test_endpoints_with_mocked_services(monkeypatch):
     monkeypatch.setattr(main, "get_theory_moves", lambda fen: {"opening": None, "moves": []})
     monkeypatch.setattr(main, "evaluate_position", lambda board: {"evaluation": {"type": "cp", "value": 39}})
     monkeypatch.setattr(main, "run_agent", lambda board, question, thread_id: {"answer": "ok", "tools_used": []})
+    monkeypatch.setattr(main, "search_articles", lambda query, limit: [{"title": "Défense sicilienne"}])
 
     response = client.get(f"/api/v1/moves/{START_FEN}")
     assert response.status_code == 200
@@ -38,7 +39,10 @@ def test_endpoints_with_mocked_services(monkeypatch):
     following = client.post("/api/v1/agent", json={"fen": START_FEN, "thread_id": "partie-1"}).json()
     assert following["thread_id"] == "partie-1"
 
-    # Panne d'un service -> 502 pour Lichess et l'agent, 503 pour le moteur
+    response = client.get("/api/v1/vector-search", params={"query": "sicilienne"})
+    assert response.json()["results"][0]["title"] == "Défense sicilienne"
+
+    # Panne d'un service -> 502 pour Lichess et l'agent, 503 pour le moteur et la recherche
     def raise_error(error):
         def fake_service(*args):
             raise error
@@ -48,6 +52,8 @@ def test_endpoints_with_mocked_services(monkeypatch):
     monkeypatch.setattr(main, "get_theory_moves", raise_error(main.LichessError("panne")))
     monkeypatch.setattr(main, "evaluate_position", raise_error(main.EngineError("panne")))
     monkeypatch.setattr(main, "run_agent", raise_error(main.AgentError("panne")))
+    monkeypatch.setattr(main, "search_articles", raise_error(main.RagError("panne")))
     assert client.get(f"/api/v1/moves/{START_FEN}").status_code == 502
     assert client.get(f"/api/v1/evaluate/{START_FEN}").status_code == 503
     assert client.post("/api/v1/agent", json={"fen": START_FEN}).status_code == 502
+    assert client.get("/api/v1/vector-search", params={"query": "sicilienne"}).status_code == 503

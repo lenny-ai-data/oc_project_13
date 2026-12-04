@@ -17,6 +17,9 @@ dependencies = [
     "langgraph>=1.2.24",
     "langchain-mistralai>=1.2.0",
     "langgraph-checkpoint-mongodb>=0.5.1",
+    # RAG
+    "langchain-text-splitters>=1.2.0",
+    "pymilvus>=3.0.4",
 ]
 
 [tool.uv]
@@ -33,3 +36,7 @@ dev = [
 # Modules du backend importables comme dans le conteneur (main, agent, services)
 pythonpath = ["backend"]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+# Scripts de préparation des données, lancés une fois à la main (seul le découpage est testé)
+omit = ["backend/rag/*"]

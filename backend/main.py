@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from services.board import validate_fen
 from services.engine import EngineError, evaluate_position
 from services.lichess import LichessError, get_theory_moves
+from services.rag import DEFAULT_LIMIT, RagError, search_articles
 
 # --- CONSTANTES ----------------------------------
 app = FastAPI(title="Agent IA ouvertures FFE")
@@ -64,6 +65,17 @@ def evaluate(fen: str) -> dict:
         raise HTTPException(status_code=503, detail=str(error))
 
     return {"fen": board.fen(), **analysis}
+
+
+@router.get("/vector-search")
+def vector_search(query: str, limit: int = DEFAULT_LIMIT) -> dict:
+    """Retourne les extraits d'articles Wikipédia les plus pertinents pour la requête (ex. une ouverture)."""
+    try:
+        results = search_articles(query, limit)
+    except RagError as error:
+        raise HTTPException(status_code=503, detail=str(error))
+
+    return {"query": query, "results": results}
 
 
 @router.post("/agent")
