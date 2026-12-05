@@ -15,7 +15,8 @@ P13/
 │   │   ├── board.py      # validation des positions FEN (python-chess)
 │   │   ├── lichess.py    # coups théoriques (explorer Lichess, base masters)
 │   │   ├── engine.py     # évaluation par le moteur Stockfish
-│   │   └── rag.py        # recherche vectorielle dans Milvus
+│   │   ├── rag.py        # recherche vectorielle dans Milvus
+│   │   └── youtube.py    # vidéos explicatives (YouTube Data API v3)
 │   └── rag/
 │       ├── collect_wikipedia.py  # collecte des articles Wikipédia FR sur les ouvertures
 │       └── index_wikipedia.py    # découpage, embeddings mistral-embed, chargement dans Milvus
@@ -43,6 +44,7 @@ Renseigner ensuite dans `.env` :
 | `BACKEND_PORT` | port de l'API sur la machine (8000 par défaut) |
 | `LICHESS_TOKEN` | token personnel Lichess, créé sans permission sur lichess.org/account/oauth/token |
 | `MISTRAL_API_KEY` | clé de l'API Mistral |
+| `YOUTUBE_API_KEY` | clé de l'API YouTube Data v3 (Google Cloud Console), restreinte à cette API |
 | `MONGO_USER`, `MONGO_PASSWORD` | compte administrateur de MongoDB, créé au premier démarrage |
 
 ## Endpoints
@@ -53,9 +55,13 @@ Renseigner ensuite dans `.env` :
 | GET | `/api/v1/moves/{fen}` | ouverture et coups théoriques joués par les maîtres (Lichess) |
 | GET | `/api/v1/evaluate/{fen}` | évaluation Stockfish (point de vue des Blancs) et meilleur coup |
 | GET | `/api/v1/vector-search?query=...&limit=5` | extraits d'articles Wikipédia les plus proches de la requête (ex. une ouverture) |
+| GET | `/api/v1/videos/{opening}` | vidéos YouTube explicatives (liens de lecture et d'intégration) ; liste vide si aucune |
 | POST | `/api/v1/agent` | conseil de l'agent ; corps `{"fen", "question", "thread_id"}`, seul `fen` est obligatoire |
 
 L'agent renvoie un `thread_id` : le renvoyer dans la requête suivante pour continuer la même conversation.
+
+Quota YouTube : 10 000 unités par jour, une recherche en coûte 101 ; les résultats sont gardés en cache par
+ouverture tant que le conteneur tourne.
 
 ## Commandes
 
