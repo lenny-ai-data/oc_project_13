@@ -20,6 +20,8 @@ dependencies = [
     # RAG
     "langchain-text-splitters>=1.2.0",
     "pymilvus>=3.0.4",
+    # Vidéos
+    "google-api-python-client>=2.202.0",
 ]
 
 [tool.uv]
