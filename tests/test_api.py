@@ -26,6 +26,7 @@ def test_endpoints_with_mocked_services(monkeypatch):
     monkeypatch.setattr(main, "evaluate_position", lambda board: {"evaluation": {"type": "cp", "value": 39}})
     monkeypatch.setattr(main, "run_agent", lambda board, question, thread_id: {"answer": "ok", "tools_used": []})
     monkeypatch.setattr(main, "search_articles", lambda query, limit: [{"title": "Défense sicilienne"}])
+    monkeypatch.setattr(main, "search_videos", lambda opening: [])
 
     response = client.get(f"/api/v1/moves/{START_FEN}")
     assert response.status_code == 200
@@ -42,7 +43,11 @@ def test_endpoints_with_mocked_services(monkeypatch):
     response = client.get("/api/v1/vector-search", params={"query": "sicilienne"})
     assert response.json()["results"][0]["title"] == "Défense sicilienne"
 
-    # Panne d'un service -> 502 pour Lichess et l'agent, 503 pour le moteur et la recherche
+    # Aucune vidéo trouvée : réponse normale avec une liste vide
+    response = client.get("/api/v1/videos/Italian Game")
+    assert response.json() == {"opening": "Italian Game", "videos": []}
+
+    # Panne d'un service -> 502 pour Lichess, l'agent et YouTube, 503 pour le moteur et la recherche
     def raise_error(error):
         def fake_service(*args):
             raise error
@@ -53,7 +58,9 @@ def test_endpoints_with_mocked_services(monkeypatch):
     monkeypatch.setattr(main, "evaluate_position", raise_error(main.EngineError("panne")))
     monkeypatch.setattr(main, "run_agent", raise_error(main.AgentError("panne")))
     monkeypatch.setattr(main, "search_articles", raise_error(main.RagError("panne")))
+    monkeypatch.setattr(main, "search_videos", raise_error(main.YoutubeError("panne")))
     assert client.get(f"/api/v1/moves/{START_FEN}").status_code == 502
     assert client.get(f"/api/v1/evaluate/{START_FEN}").status_code == 503
     assert client.post("/api/v1/agent", json={"fen": START_FEN}).status_code == 502
     assert client.get("/api/v1/vector-search", params={"query": "sicilienne"}).status_code == 503
+    assert client.get("/api/v1/videos/Italian Game").status_code == 502

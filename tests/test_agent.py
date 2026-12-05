@@ -53,6 +53,20 @@ def test_opening_knowledge(monkeypatch):
     assert agent.opening_knowledge.invoke({"query": "gambit Evans"}) == {"error": "Milvus indisponible"}
 
 
+def test_opening_videos(monkeypatch):
+    """L'outil vidéo ne transmet au LLM que le titre, la chaîne et le lien ; l'erreur lui est rendue."""
+    video = {"title": "Italian Game", "channel": "Chess Club", "url": "https://youtu.be/1", "views": 50000}
+    monkeypatch.setattr(agent, "search_videos", lambda opening: [video])
+    summary = {"title": "Italian Game", "channel": "Chess Club", "url": "https://youtu.be/1"}
+    assert agent.opening_videos.invoke({"opening": "Italian Game"}) == {"videos": [summary]}
+
+    def raise_error(opening):
+        raise agent.YoutubeError("Quota YouTube atteint")
+
+    monkeypatch.setattr(agent, "search_videos", raise_error)
+    assert agent.opening_videos.invoke({"opening": "Italian Game"}) == {"error": "Quota YouTube atteint"}
+
+
 def test_graph_uses_tool_and_remembers_conversation(monkeypatch):
     """Le graphe exécute l'outil demandé par le LLM, puis garde l'historique du même thread_id."""
     fake_llm = FakeLLM()
