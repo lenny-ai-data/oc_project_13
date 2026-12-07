@@ -1,156 +1,53 @@
-# Material Chessboard
+# Interface Angular
 
-Ce projet est une démonstration de la librairie `ngx-chess-board`.
+Interface de l'agent IA d'ouvertures : un échiquier interactif, sur lequel on joue les coups de la partie.
+Le projet complet est décrit dans le [README racine](../README.md).
 
-## Comment lancer l'application
+## Lancer l'interface
 
-1.  **Installer les dépendances**
+Prérequis : Node.js (testé avec la version 24).
 
-    Exécutez la commande suivante pour installer toutes les dépendances nécessaires :
-    ```bash
-    npm install
-    ```
-
-2.  **Démarrer le serveur de développement**
-
-    Exécutez la commande suivante pour démarrer l'application :
-    ```bash
-    ng serve
-    ```
-
-    Ouvrez votre navigateur et allez à l'adresse `http://localhost:4200/`. L'application se rechargera automatiquement si vous modifiez un des fichiers sources.
-
-## À propos de ngx-chess-board
-
-`ngx-chess-board` est un projet qui permet d'ajouter un jeu d'échecs pour deux joueurs sur votre site. Pour plus d'informations sur la librairie, veuillez consulter le README original ci-dessous.
-
----
-
-<details>
-<summary>README original de ngx-chess-board</summary>
-
-# ngx-chess-board
-<img alt="npm" src="https://img.shields.io/npm/v/ngx-chess-board?color=success&label=npm%20package&logo=success&logoColor=success&style=plastic"> <img alt="CircleCI" src="https://img.shields.io/circleci/build/github/grzegorz103/ngx-chess-board?style=plastic">
-
-ngx-chess-board is a project which allows to add chess game for two players on your site.
-
-## Instalation
-```bash
-npm i ngx-chess-board
+```powershell
+npm ci
+npm start
 ```
 
-## Demo
-See [demo version](https://grzegorz103.github.io/ngx-chess-board/chess-board/index.html)
+L'interface est servie sur http://localhost:4200.
 
-## Screenshots
-![alt scr](https://i.ibb.co/NsRx0Pj/image.png)
-![alt scr](https://i.ibb.co/b6ryJmP/image.png)
+## Origine
 
-## Use example
+La base est le dépôt [material-chessboard](https://github.com/OpenClassrooms-Student-Center/material-chessboard)
+fourni par OpenClassrooms.
 
-`ngx-chess-board` exports following components:
-* `NgxChessBoardModule`
-* `NgxChessBoardService`
-* `NgxChessBoardView`
+L'échiquier est la librairie [ngx-chess-board](https://github.com/grzegorz103/ngx-chess-board) (licence MIT,
+fichier `LICENSE`). Ses sources sont dans `projects/ngx-chess-board/`, avec son README d'origine qui décrit
+les entrées, les sorties et les méthodes du composant.
 
-To start, you have to import the `NgxChessBoardModule`:
-```typescript
-import { NgxChessBoardModule } from "ngx-chess-board";
+## Allègement de la base
 
-...
-@NgModule({
-  ...
-  imports: [
-    ...
-    NgxChessBoardModule.forRoot()
-    ...
-   ],
-   ...
-})
-export class AppModule { }
-```
-Next, add following tag in your component's view to render the chess board:
-```html
-<ngx-chess-board></ngx-chess-board>
-```
+La base d'OpenClassrooms garde les restes d'une application plus large. Avant d'y brancher l'agent, tout ce
+que l'application n'utilise pas a été retiré :
 
-Then you can inject NgxChessBoardService into your component:
+- **Dépendances jamais importées** : Firebase, PWA et service worker, Azure, HuggingFace, axios, Bootstrap,
+  chart.js, chess.js.
+- **Fichiers jamais chargés** : composants `actions`, `moves` et `settings`, dossier `public/`, manifest,
+  environnements Firebase vides.
+- **Tests** : specs écrites pour d'anciens composants, qui ne compilaient plus, et leur outillage (Karma,
+  Jasmine, Protractor, TSLint). L'interface est vérifiée dans le navigateur, les tests automatisés portent
+  sur le backend.
+- **Code mort du composant de l'échiquier** : méthodes jamais appelées, drapeaux toujours à `false`, panneau
+  latéral vide, bouton « coup suivant » sans effet, routeur à une seule route.
+- **En-têtes `Cross-Origin-Embedder-Policy` de `ng serve`** : prévus pour un Stockfish exécuté dans le
+  navigateur, ils auraient bloqué les vidéos YouTube intégrées. Ici, Stockfish tourne dans le backend.
 
-```typescript
-import {NgxChessBoardService} from 'ngx-chess-board';
+| | Base d'origine | Après allègement |
+|---|---|---|
+| Fichiers suivis dans `frontend/` | 146 | 112 |
+| dont hors librairie de l'échiquier | 65 | 31 |
+| Dépendances npm directes | 50 | 23 |
+| Paquets installés par `npm ci` | 2 252 | 1 101 |
+| Composant de l'échiquier (`.ts`) | 492 lignes | 288 lignes |
+| Bundle de production | 1,01 Mo | 761 Ko |
 
-  ...
-
-  constructor(private ngxChessBoardService: NgxChessBoardService) { }
-```
-
-You can add reference to `NgxChessBoardView` to interact with specified chess board:
-HTML file:
-```html
-<ngx-chess-board #board></ngx-chess-board>
-```
-.ts file:
-```typescript
-import {NgxChessBoardView} from 'ngx-chess-board';
-
-   ...
-
-@ViewChild('board', {static: false}) board: NgxChessBoardView;
-
-   ...
-
-    reset() {
-        this.board.reset();
-    }
-
-   ...
-```
-
-
-## API
-
-#### @Inputs()
-
-Input | Type | Description    
-| :---: | :---: | :---: |
-`[size]` | number | Sets size of the chess board (in pixels). Default value is <b>400</b>. Size must be in range between 100-4000.
-`[lightTileColor]` | string | Sets color of light tiles. Accepts predefined color names, RGB, HEX, HSL.
-`[darkTileColor]` | string | Sets color of dark tiles. Accepts predefined color names, RGB, HEX, HSL.
-`[showCoords]` | boolean | Sets visibility of coordination bar. Default value is <b>true</b>
-`[sourcePointColor]` | string | Sets background color for the source box from where the piece is moved.
-`[destinationPointColor]` | string | Sets background color for the destination box where the piece is dropped.
-`[showLastMove]` | boolean | Specifies whether the last move should be highlighted or not.
-`[showLegalMoves]` | boolean | Specifies whether the legal moves should be highlighted or not.
-`[dragDisabled]` | boolean | Specifies whether piece dragging is disabled. Default value is <b>false</b>
-`[drawDisabled]` | boolean|  Specifies whether drawing with right mouse button is disabled. Default value is <b>false</b>
-`[lightDisabled]` | boolean | Specifies whether light pieces are disabled to move. Default value is <b>false</b>
-`[darkDisabled]` | boolean | Specifies whether dark pieces are disabled to move. Default value is <b>false</b>        
-`[pieceIcons]` | PieceIconInput | Sets custom piece icons. Accepts SVG, IMG. Default the ASCII icons are used.
-`[freeMode]` | boolean | Sets the board in free mode. In this mode pieces can be moved freely, even to tiles that aren't in possible moves or possible captures.
-`[showActivePiece]` | boolean | Specifies whether active piece clicked has to be highlighted.  Default value is true
-`[showPossibleCaptures]` | boolean | Specifies whether possible captures have to be highlighted. Default value is true
-<hr>
-
-#### Outputs
-
-Name | Type | Description  
-| :---: | :---: | :---: |
-`(moveChange)` | EventEmitter\<any> | Dispatch event when piece has moved
-<hr>
-
-#### NgxChessBoardView methods
-
-Method | Return type | Description
-| :---: | :---: | :---: |
-reset() | void | Resets specified chess game
-reverse() | void | Reverse specified chess board
-undo() | void | Undo the last move
-getMoveHistory() | JSON | Returns array in JSON format which contains information about every move
-setFEN(fen: string) | void | Allows to import specified board position by FEN
-getFEN() | string | Returns current board FEN position
-move(coords: string) | void | Makes move by specified coords. The coords parameter contains source and destination position e.g. 'd2d4'.
-addPiece(pieceTypeInput: PieceTypeInput, colorInput: ColorInput, coords: string) | void | Adds new piece to the board at specified square, e.g. 'd4'. Left click on a piece with control removes piece. Free mode must be enabled first. 
-setPGN(coords:string) | void | Imports board position in PGN notation 
-getPGN() | string | Returns current board position in PGN notation 
-
-</details>
+La librairie `projects/ngx-chess-board/` et le système de build n'ont pas été modifiés. Le détail est dans
+l'historique git, à partir du commit `bea16d8` qui contient la base d'origine.
