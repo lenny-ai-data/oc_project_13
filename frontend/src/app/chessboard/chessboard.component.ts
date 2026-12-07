@@ -1,30 +1,11 @@
-import { Component, ViewChild, OnInit, OnDestroy, AfterViewInit, HostListener, ElementRef, ChangeDetectorRef, ViewEncapsulation, Renderer2 } from '@angular/core';
-import { HttpClient, HttpClientModule } from '@angular/common/http';
-import { UntypedFormBuilder, UntypedFormGroup, UntypedFormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { Subject, Subscription, Observable, from, of, forkJoin,finalize } from 'rxjs';
-import { defer } from 'rxjs';
-import { mergeMap, toArray} from 'rxjs/operators';
-import { debounceTime, map, switchMap, catchError, tap, take } from 'rxjs/operators';
+import { Component, ViewChild, OnInit, AfterViewInit, ChangeDetectorRef, ViewEncapsulation } from '@angular/core';
+import { Subject } from 'rxjs';
 import { NgxChessBoardComponent, MoveChange, PieceIconInput, NgxChessBoardModule } from 'ngx-chess-board';
 import { CommonModule } from '@angular/common';
-import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
-import { MatTableModule } from '@angular/material/table';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatCardModule } from '@angular/material/card';
-import { MatExpansionModule } from '@angular/material/expansion';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule } from '@angular/material/dialog';
-import { MarkdownModule } from 'ngx-markdown';
-
-import { MatBadgeModule } from '@angular/material/badge';
-import { MatTabsModule } from '@angular/material/tabs';
 
 
 // ========== INTERFACES ==========
@@ -43,32 +24,14 @@ interface BoardState {
   styleUrls: ['./chessboard.component.scss'],
   encapsulation: ViewEncapsulation.None,
   standalone: true,
-  
   imports: [
     CommonModule,
-    FormsModule,
-    ReactiveFormsModule,
-    HttpClientModule,
     NgxChessBoardModule,
-    MatSidenavModule,
     MatToolbarModule,
     MatIconModule,
-    MatListModule,
-    MatTableModule,
-    MatSlideToggleModule,
-    MatCardModule,
-    MatExpansionModule,
     MatTooltipModule,
-    MatProgressBarModule,
-    MatProgressSpinnerModule,
-    MatButtonModule,
-    MatDialogModule,
-    MarkdownModule,
-    MatBadgeModule,
-    MatTabsModule
-
-  ],
-  providers: []
+    MatButtonModule
+  ]
 })
 export class ChessBoardComponent implements OnInit, AfterViewInit {
 
@@ -77,14 +40,6 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
 
   // ========== PROPERTIES ==========
 
-  // Form and UI state
-  public pgnForm: UntypedFormGroup;
-  public isViewInitialized = false;
-  public currentIndex = 0;
-  public isLoadingComment = false;
-  public displayMarkdown = false;
-  public display_button = false;
-
   // Chess board configuration
   public fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   public pgn = '';
@@ -92,17 +47,6 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
   public size = 200;
   public darkTileColor = '#B58863';
   public lightTileColor = '#F0D9B5';
-  public manualMove = 'd2d4';
-
-  // Board state management
-  public dragDisabled = false;
-  public drawDisabled = false;
-  public lightDisabled = false;
-  public darkDisabled = false;
-  public freeMode = false;
-  public addPieceCoords = 'a4';
-  public selectedPiece = '1';
-  public selectedColor = '2';
 
   // Data arrays
   public moves: any[] = [];
@@ -110,12 +54,8 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
 
 
   // ========== PRIVATE PROPERTIES ==========
-  private eventSubscription?: Subscription;
   private boardStates: BoardState[] = [];
-  private currentStateIndex = 0;
   private fenUpdateSubject = new Subject<string>();
-  private fenSubject = new Subject<any>();
-  public isBoardLocked: boolean = false;
 
 
   // ========== PIECE ICONS ==========
@@ -135,16 +75,7 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
   };
 
   // ========== CONSTRUCTOR ==========
-  constructor(
-
-    private cdr: ChangeDetectorRef,
-    private http: HttpClient,
-    private breakpointObserver: BreakpointObserver,
-    private fb: UntypedFormBuilder,
-    private renderer: Renderer2
-  ) {
-    this.initializeForm();
-  }
+  constructor(private cdr: ChangeDetectorRef) {}
 
 
 
@@ -161,44 +92,11 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
 
 
 
-  // ========== INITIALIZATION METHODS ==========
-
-
-  private getMovesOnlyPgn(pgn: string): string {
-    if (!pgn) {
-      return '';
-    }
-    // Split by lines and find the last line that doesn't start with '['.
-    // This is assumed to be the line with the moves.
-    const lines = pgn.trim().split('\n');
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const line = lines[i].trim();
-      if (line && !line.startsWith('[')) {
-        // We found the move line. Remove the result marker.
-        let moves = line.replace(/\s+\*$/, '').trim();
-        moves = moves.replace(/\s+1-0$/, '').trim();
-        moves = moves.replace(/\s+0-1$/, '').trim();
-        moves = moves.replace(/\s+1\/2-1\/2$/, '').trim();
-        return moves;
-      }
-    }
-    // Fallback if no header-like lines are found.
-    let moves = pgn.replace(/\s+\*$/, '').trim();
-    moves = moves.replace(/\s+1-0$/, '').trim();
-    moves = moves.replace(/\s+0-1$/, '').trim();
-    moves = moves.replace(/\s+1\/2-1\/2$/, '').trim();
-    return moves;
-  }
-
-
-
-
-
 // méthode onMoveClick pour mettre à jour l'index du coup actuel
 public onMoveClick(clickedMove: any): void {
 
   const index = this.pgnMoves.indexOf(clickedMove);
-  if (index !== -1 && !this.isBoardLocked) {
+  if (index !== -1) {
     this.currentMoveIndex = index;
     const previousMoves = this.pgnMoves.slice(0, index + 1);
     this.pgn = previousMoves.join(' ');
@@ -208,23 +106,6 @@ public onMoveClick(clickedMove: any): void {
     this.cdr.detectChanges();
   }
 }
-
-
-
-
-
-  private initializeForm(): void {
-    this.pgnForm = this.fb.group(
-      this.pgnMoves.reduce((controls, move, index) => {
-        controls['move' + index] = new UntypedFormControl(move);
-        return controls;
-      }, {} as { [key: string]: UntypedFormControl })
-    );
-  }
-
-
-  // ========== EVENT HANDLERS ==========
-
 
 
 
@@ -262,55 +143,16 @@ private updateGaugeFillHeights(): void {
   this.cdr.detectChanges(); // Ensure view updates
 }
 
-// Fonction utilitaire pour parser l'évaluation
-parseEvaluationToCentipawns(evaluation: string): number {
-  if (!evaluation) return 0;
-
-  // If it's a mate (M+3, M-2, etc.) or "mate X"
-  if (evaluation.includes('M') || evaluation.startsWith('mate')) {
-    const mateValueStr = evaluation.replace(/M|mate\s*/, '');
-    const mateValue = parseInt(mateValueStr);
-    // A large value to represent mate, positive for white, negative for black
-    return mateValue > 0 ? 10000 : -10000; // Use a larger value than 1000 to ensure it's clamped
-  }
-
-  // If it's in centipawns (e.g., "cp 250", "cp -130")
-  if (evaluation.startsWith('cp')) {
-    const cpValueStr = evaluation.replace('cp ', '');
-    const cpValue = parseInt(cpValueStr);
-    return cpValue;
-  }
-  
-  // If it's a decimal format (e.g., "2.5", "-1.3") - this case might not be hit with current data
-  const numValue = parseFloat(evaluation);
-  if (!isNaN(numValue)) {
-    return Math.round(numValue * 100); // Convert to centipawns
-  }
-
-  return 0; // Default to 0 if parsing fails
-}
-
-
-
   private updateBoardState(): void {
     this.fen = this.boardManager.getFEN();
     this.pgn = this.boardManager.getPGN();
     this.pgnMoves = this.pgn.split(/\s+/);
-    
+
     this.boardStates.push({ fen: this.fen, pgn: this.pgn });
-    this.currentStateIndex = this.boardStates.length - 1;
   }
 
   private handleMoveChange(): void {
-    this.display_button = false;
-    this.currentIndex = 0;
-    this.fenSubject.next(this.fen);
     this.fenUpdateSubject.next(this.fen);
-
-  }
- public loadNextPosition(): void {
-    if (this.moves && this.moves.length > 0 && !this.lightDisabled && !this.darkDisabled  && !this.isBoardLocked) {
-    }
   }
 
 
@@ -321,7 +163,7 @@ public currentMoveIndex = 0;
       this.resetToInitialPosition();
     } else if (this.boardStates.length === 1) {
       this.resetBoard();
-    } else if (this.boardStates.length > 1 && !this.isBoardLocked) {
+    } else if (this.boardStates.length > 1) {
       this.goToPreviousMove();
     }
   }
@@ -333,11 +175,9 @@ public currentMoveIndex = 0;
   }
 
   private resetBoard(): void {
-    this.display_button = false;
     this.boardStates.length = 0;
     this.reset();
     this.pgn = "";
-    this. isBoardLocked = false;
     this.pgnMoves = [];
     this.setPgn();
     this.loadGameDataForInitialPosition();
@@ -346,7 +186,6 @@ public currentMoveIndex = 0;
 
 
   private goToPreviousMove(): void {
-        this.currentStateIndex--;
         this.pgn = this.removeLastMove(this.pgn);
         this.setPgn();
         this.fen = this.boardManager.getFEN(); // Récupérer le FEN mis à jour
@@ -371,24 +210,12 @@ public currentMoveIndex = 0;
   
 
   private resetComponentState(): void {
-  this.freeMode = false;
   this.pgn = ''; // Clears the PGN
   this.setPgn(); // Updates the board to initial state (empty PGN)
   this.pgnMoves = []; // Clears individual moves
   this.boardStates.length = 0; // Clears the entire boardStates history
-  this.display_button = false;
-  this.displayMarkdown = false;
   this.updateEvaluation(0);
 }
-
-
-public selectNextMove(): void {
-    this.currentIndex = Math.min(this.currentIndex + 1, this.moves.length - 1);
-  }
-
-  public selectPreviousMove(): void {
-    this.currentIndex = Math.max(this.currentIndex - 1, 0);
-  }
 
 
   // ========== BOARD SIZE MANAGEMENT ==========
@@ -402,7 +229,7 @@ public selectNextMove(): void {
 
   public playMoveFromSan(san: string): void {
     const move = this.moves.find(m => m.san === san);
-    if (move && !this.isBoardLocked) {
+    if (move) {
       // Handle castling UCI notation corrections
       if (move.san === 'O-O') {
         if (move.uci === 'e1h1') move.uci = 'e1g1';
@@ -419,30 +246,12 @@ public selectNextMove(): void {
 
 
 
-  public get currentMove(): any {
-    return this.moves[this.currentIndex];
-  }
-
   public isClickable(move: string): boolean {
     return !/[.=+]/.test(move);
   }
 
-
-  public getFEN(): void {
-    const fen = this.boardManager.getFEN();
-    alert(fen);
-  }
-
   public setPgn(): void {
     this.boardManager.setPGN(this.pgn);
-  }
-
-
-
-  
-
-  public moveManual(): void {
-    this.boardManager.move(this.manualMove);
   }
 
   private countMoves(pgn: string): number {
@@ -476,17 +285,5 @@ public selectNextMove(): void {
 
     return updatedPgn.join(' ').trim();
   }
-
-  private cleanUpText(text: string): string {
-    return text.replace(/\n\s+/g, '\n');
-  }
-
-  private cleanupSubscriptions(): void {
-    if (this.eventSubscription) {
-      this.eventSubscription.unsubscribe();
-    }
-  }
-
-
 
 }
