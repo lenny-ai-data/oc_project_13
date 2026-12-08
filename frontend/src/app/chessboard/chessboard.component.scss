@@ -35,3 +35,63 @@
 .moves-container {
   text-align: center;
 }
+
+.theory-panel {
+  width: 380px;
+  max-width: 92vw;
+}
+
+.panel-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+// Hauteur réservée : le panneau ne bouge pas quand la barre apparaît
+.loading-bar {
+  height: 4px;
+  margin-bottom: 8px;
+}
+
+.opening-name {
+  margin: 0 0 8px;
+  font-weight: 500;
+}
+
+.error-message {
+  color: #b00020;
+}
+
+.theory-moves {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 6px 8px;
+    text-align: right;
+  }
+
+  th:first-child,
+  td:first-child {
+    text-align: left;
+  }
+
+  // Coups de la position précédente : grisés et non cliquables pendant le chargement
+  &.loading {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+
+.theory-move {
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.06);
+  }
+}
+
+.theory-san {
+  font-weight: 500;
+}

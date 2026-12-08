@@ -1,11 +1,15 @@
 import { Component, ViewChild, OnInit, AfterViewInit, ChangeDetectorRef, ViewEncapsulation } from '@angular/core';
-import { Subject } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, switchMap, tap } from 'rxjs/operators';
 import { NgxChessBoardComponent, MoveChange, PieceIconInput, NgxChessBoardModule } from 'ngx-chess-board';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatButtonModule } from '@angular/material/button';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { ApiService, MovesResponse, Opening, TheoryMove } from '../services/api.service';
 
 
 // ========== INTERFACES ==========
@@ -15,6 +19,11 @@ interface BoardState {
   fen: string;
   pgn: string;
 }
+
+// ========== CONSTANTS ==========
+
+// Délai d'attente d'une position stable, en millisecondes
+const FEN_DEBOUNCE_MS = 100;
 
 // ========== COMPONENT ==========
 
@@ -30,7 +39,8 @@ interface BoardState {
     MatToolbarModule,
     MatIconModule,
     MatTooltipModule,
-    MatButtonModule
+    MatButtonModule,
+    MatProgressBarModule
   ]
 })
 export class ChessBoardComponent implements OnInit, AfterViewInit {
@@ -49,7 +59,12 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
   public lightTileColor = '#F0D9B5';
 
   // Data arrays
-  public moves: any[] = [];
+  public moves: TheoryMove[] = [];
+
+  // Coups théoriques : ouverture, état de chargement et message d'erreur
+  public opening: Opening | null = null;
+  public isLoadingMoves = false;
+  public movesError = '';
 
 
 
@@ -75,13 +90,63 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
   };
 
   // ========== CONSTRUCTOR ==========
-  constructor(private cdr: ChangeDetectorRef) {}
+  constructor(private cdr: ChangeDetectorRef, private api: ApiService) {}
 
 
 
   ngOnInit(): void {
+    // Une requête par nouvelle position ; switchMap annule la précédente si elle est encore en cours
+    this.fenUpdateSubject.pipe(
+      // Pour revenir en arrière, l'échiquier rejoue la partie : seule la position finale est gardée
+      debounceTime(FEN_DEBOUNCE_MS),
+      distinctUntilChanged(),
+      tap(() => this.startLoadingMoves()),
+      switchMap(fen => this.loadTheoryMoves(fen))
+    ).subscribe(response => this.showTheoryMoves(response));
+
     // Trigger the handler for the initial position.
     this.fenUpdateSubject.next(this.fen);
+  }
+
+
+
+  // ========== THEORY MOVES ==========
+
+  private startLoadingMoves(): void {
+    this.isLoadingMoves = true;
+    this.movesError = '';
+  }
+
+  // En cas d'erreur, garde le message et renvoie null pour que l'écoute des positions continue
+  private loadTheoryMoves(fen: string): Observable<MovesResponse | null> {
+    return this.api.getMoves(fen).pipe(
+      catchError((error: HttpErrorResponse) => {
+        this.movesError = this.describeError(error);
+        return of(null);
+      })
+    );
+  }
+
+  private showTheoryMoves(response: MovesResponse | null): void {
+    this.isLoadingMoves = false;
+    if (response === null) {
+      this.moves = [];
+      return;
+    }
+
+    this.moves = response.moves;
+    // Le dernier nom connu est gardé quand la position n'a plus de nom d'ouverture
+    if (response.opening !== null) {
+      this.opening = response.opening;
+    }
+  }
+
+  private describeError(error: HttpErrorResponse): string {
+    // Message rédigé par l'API (Lichess indisponible, FEN invalide...)
+    if (error.error && error.error.detail) {
+      return error.error.detail;
+    }
+    return "Le serveur de l'agent ne répond pas.";
   }
 
 
@@ -103,6 +168,8 @@ public onMoveClick(clickedMove: any): void {
     this.pgnMoves = this.pgn.split(/\s+/);
     this.setPgn();
     this.boardStates.length = this.countMoves(this.pgn);
+    this.fen = this.boardManager.getFEN();
+    this.fenUpdateSubject.next(this.fen);
     this.cdr.detectChanges();
   }
 }
@@ -214,6 +281,7 @@ public currentMoveIndex = 0;
   this.setPgn(); // Updates the board to initial state (empty PGN)
   this.pgnMoves = []; // Clears individual moves
   this.boardStates.length = 0; // Clears the entire boardStates history
+  this.opening = null;
   this.updateEvaluation(0);
 }
 

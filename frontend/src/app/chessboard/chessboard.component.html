@@ -61,5 +61,50 @@
 
   <!-- Section Analyse -->
   <div class="analysis-section">
+
+    <!-- Coups théoriques -->
+    <div class="theory-panel">
+      <h2 class="panel-title">Coups théoriques</h2>
+
+      <div class="loading-bar">
+        <mat-progress-bar *ngIf="isLoadingMoves" mode="indeterminate"></mat-progress-bar>
+      </div>
+
+      <p class="error-message" *ngIf="movesError">{{ movesError }}</p>
+
+      <ng-container *ngIf="!movesError">
+        <p class="opening-name" *ngIf="opening">{{ opening.name }} ({{ opening.eco }})</p>
+
+        <table class="theory-moves" [class.loading]="isLoadingMoves" *ngIf="moves.length > 0">
+          <thead>
+            <tr>
+              <th>Coup</th>
+              <th>Parties</th>
+              <th>Blancs</th>
+              <th>Nulles</th>
+              <th>Noirs</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let move of moves"
+              class="theory-move"
+              (click)="playMoveFromSan(move.san)"
+              matTooltip="Jouer ce coup"
+              matTooltipPosition="left">
+              <td class="theory-san">{{ move.san }}</td>
+              <td>{{ move.games | number }}</td>
+              <td>{{ move.white_pct }} %</td>
+              <td>{{ move.draws_pct }} %</td>
+              <td>{{ move.black_pct }} %</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p *ngIf="moves.length === 0 && !isLoadingMoves">
+          Aucun coup joué par les maîtres dans cette position : la partie est sortie de la théorie.
+        </p>
+      </ng-container>
+    </div>
   </div>
 </div>
