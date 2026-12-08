@@ -14,6 +14,9 @@ npm start
 
 L'interface est servie sur http://localhost:4200.
 
+Elle appelle l'API par des adresses relatives (`/api/v1/...`). Le serveur de développement les relaie vers
+le backend sur http://localhost:8000 (`proxy.conf.json`) : le backend doit donc être lancé, voir le README racine.
+
 ## Origine
 
 La base est le dépôt [material-chessboard](https://github.com/OpenClassrooms-Student-Center/material-chessboard)
