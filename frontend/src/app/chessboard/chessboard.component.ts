@@ -9,7 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { ApiService, MovesResponse, Opening, TheoryMove } from '../services/api.service';
+import { ApiService, BestMove, Evaluation, EvaluationResponse, MovesResponse, Opening, TheoryMove } from '../services/api.service';
 
 
 // ========== INTERFACES ==========
@@ -24,6 +24,10 @@ interface BoardState {
 
 // Délai d'attente d'une position stable, en millisecondes
 const FEN_DEBOUNCE_MS = 100;
+// Valeur en centipawns donnée à un mat : au-delà de l'échelle de la jauge, qui se remplit entièrement
+const MATE_CENTIPAWNS = 10000;
+// Écart en centipawns sous lequel la position est dite équilibrée
+const BALANCED_CENTIPAWNS = 30;
 
 // ========== COMPONENT ==========
 
@@ -66,6 +70,14 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
   public isLoadingMoves = false;
   public movesError = '';
 
+  // Évaluation Stockfish, demandée quand la position est sortie de la théorie
+  public isOutOfTheory = false;
+  public evaluation: Evaluation | null = null;
+  public bestMove: BestMove | null = null;
+  public evaluationLabel = '';
+  public isLoadingEvaluation = false;
+  public evaluationError = '';
+
 
 
   // ========== PRIVATE PROPERTIES ==========
@@ -101,11 +113,19 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
       debounceTime(FEN_DEBOUNCE_MS),
       distinctUntilChanged(),
       tap(() => this.startLoadingMoves()),
-      switchMap(fen => this.loadTheoryMoves(fen))
-    ).subscribe(response => this.showTheoryMoves(response));
+      switchMap(fen => this.loadPosition(fen))
+    ).subscribe(response => this.showEvaluation(response));
 
     // Trigger the handler for the initial position.
     this.fenUpdateSubject.next(this.fen);
+  }
+
+  // Coups théoriques d'abord, puis évaluation Stockfish si la position est sortie de la théorie
+  private loadPosition(fen: string): Observable<EvaluationResponse | null> {
+    return this.loadTheoryMoves(fen).pipe(
+      tap(response => this.showTheoryMoves(response)),
+      switchMap(() => this.loadEvaluation(fen))
+    );
   }
 
 
@@ -115,6 +135,7 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
   private startLoadingMoves(): void {
     this.isLoadingMoves = true;
     this.movesError = '';
+    this.evaluationError = '';
   }
 
   // En cas d'erreur, garde le message et renvoie null pour que l'écoute des positions continue
@@ -131,10 +152,12 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
     this.isLoadingMoves = false;
     if (response === null) {
       this.moves = [];
+      this.isOutOfTheory = false;
       return;
     }
 
     this.moves = response.moves;
+    this.isOutOfTheory = response.moves.length === 0;
     // Le dernier nom connu est gardé quand la position n'a plus de nom d'ouverture
     if (response.opening !== null) {
       this.opening = response.opening;
@@ -147,6 +170,84 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
       return error.error.detail;
     }
     return "Le serveur de l'agent ne répond pas.";
+  }
+
+
+
+  // ========== STOCKFISH EVALUATION ==========
+
+  // Aucune requête tant que la position est dans la théorie
+  private loadEvaluation(fen: string): Observable<EvaluationResponse | null> {
+    if (!this.isOutOfTheory) {
+      return of(null);
+    }
+
+    this.isLoadingEvaluation = true;
+    return this.api.getEvaluation(fen).pipe(
+      catchError((error: HttpErrorResponse) => {
+        this.evaluationError = this.describeError(error);
+        return of(null);
+      })
+    );
+  }
+
+  private showEvaluation(response: EvaluationResponse | null): void {
+    this.isLoadingEvaluation = false;
+    if (response === null) {
+      this.evaluation = null;
+      this.bestMove = null;
+      this.updateEvaluation(0);
+      return;
+    }
+
+    this.evaluation = response.evaluation;
+    this.bestMove = response.best_move;
+    // Deuxième champ du FEN : camp au trait (w ou b)
+    const whiteToMove = response.fen.split(' ')[1] === 'w';
+    const centipawns = this.toCentipawns(response.evaluation, whiteToMove);
+    this.evaluationLabel = this.describeEvaluation(response.evaluation, centipawns);
+    this.updateEvaluation(centipawns);
+  }
+
+  // Évaluation en centipawns du point de vue des Blancs, un mat valant MATE_CENTIPAWNS
+  private toCentipawns(evaluation: Evaluation, whiteToMove: boolean): number {
+    if (evaluation.type === 'cp') {
+      return evaluation.value;
+    }
+    if (evaluation.value > 0) {
+      return MATE_CENTIPAWNS;
+    }
+    if (evaluation.value < 0) {
+      return -MATE_CENTIPAWNS;
+    }
+    // Mat en 0 coup : le camp au trait est déjà mat
+    return whiteToMove ? -MATE_CENTIPAWNS : MATE_CENTIPAWNS;
+  }
+
+  // Texte affiché à côté de la jauge : l'évaluation ne repose jamais sur la couleur seule
+  private describeEvaluation(evaluation: Evaluation, centipawns: number): string {
+    const side = centipawns > 0 ? 'Blancs' : 'Noirs';
+
+    if (evaluation.type === 'mate') {
+      if (evaluation.value === 0) {
+        return `Échec et mat, victoire des ${side}`;
+      }
+      return `Mat en ${Math.abs(evaluation.value)} pour les ${side}`;
+    }
+
+    // En pions, avec la virgule décimale française : +0,39
+    const sign = centipawns > 0 ? '+' : '';
+    const pawns = (centipawns / 100).toFixed(2).replace('.', ',');
+    if (Math.abs(centipawns) < BALANCED_CENTIPAWNS) {
+      return `${sign}${pawns} : position équilibrée`;
+    }
+    return `${sign}${pawns} : avantage aux ${side}`;
+  }
+
+  public playBestMove(): void {
+    if (this.bestMove !== null) {
+      this.boardManager.move(this.bestMove.uci);
+    }
   }
 
 

@@ -11,6 +11,19 @@
     <div class="chess-board-container">
       <div class="board-and-gauge-wrapper">
 
+        <!-- Jauge d'évaluation Stockfish : part des Noirs en haut, des Blancs en bas -->
+        <div
+          class="evaluation-gauge"
+          [class.hidden]="evaluation === null"
+          [class.loading]="isLoadingEvaluation"
+          [style.height.px]="size"
+          [matTooltip]="evaluationLabel"
+          matTooltipPosition="left">
+          <div class="gauge-black" [style.height.px]="blackFillHeight"></div>
+          <div class="gauge-white" [style.height.px]="whiteFillHeight"></div>
+          <div class="gauge-middle"></div>
+        </div>
+
         <!-- Échiquier -->
         <div class="chess-board" [ngStyle]="{'width.px': size, 'height.px': size}">
           <ngx-chess-board
@@ -101,9 +114,38 @@
           </tbody>
         </table>
 
-        <p *ngIf="moves.length === 0 && !isLoadingMoves">
+        <p *ngIf="isOutOfTheory">
           Aucun coup joué par les maîtres dans cette position : la partie est sortie de la théorie.
         </p>
+      </ng-container>
+    </div>
+
+    <!-- Évaluation Stockfish, hors théorie -->
+    <div class="evaluation-panel" *ngIf="isOutOfTheory">
+      <h2 class="panel-title">Évaluation Stockfish</h2>
+
+      <div class="loading-bar">
+        <mat-progress-bar *ngIf="isLoadingEvaluation" mode="indeterminate"></mat-progress-bar>
+      </div>
+
+      <p class="error-message" *ngIf="evaluationError">{{ evaluationError }}</p>
+
+      <ng-container *ngIf="evaluation !== null">
+        <p class="evaluation-label">{{ evaluationLabel }}</p>
+
+        <p *ngIf="bestMove !== null">
+          Meilleur coup :
+          <button
+            mat-stroked-button
+            color="primary"
+            (click)="playBestMove()"
+            [disabled]="isLoadingEvaluation"
+            matTooltip="Jouer ce coup">
+            {{ bestMove.san }}
+          </button>
+        </p>
+
+        <p *ngIf="bestMove === null">La partie est terminée.</p>
       </ng-container>
     </div>
   </div>
