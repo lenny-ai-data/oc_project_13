@@ -83,12 +83,14 @@
 }
 
 .theory-panel,
-.evaluation-panel {
+.evaluation-panel,
+.videos-panel {
   width: 380px;
   max-width: 92vw;
 }
 
-.evaluation-panel {
+.evaluation-panel,
+.videos-panel {
   margin-top: 16px;
 }
 
@@ -150,4 +152,60 @@
 
 .theory-san {
   font-weight: 500;
+}
+
+.video-player {
+  margin-bottom: 12px;
+
+  // Lecteur au format 16:9, sur toute la largeur du panneau
+  iframe {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 0;
+  }
+}
+
+.video-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  // Vidéos de l'ouverture précédente : grisées et non cliquables pendant le chargement
+  &.loading {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+
+.video-item {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+// Miniature cliquable : un bouton sans son habillage par défaut
+.video-thumbnail {
+  flex: none;
+  width: 140px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  img {
+    display: block;
+    width: 100%;
+    border-radius: 4px;
+  }
+}
+
+.video-title {
+  font-weight: 500;
+}
+
+.video-meta {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.6);
 }

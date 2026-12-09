@@ -4,12 +4,23 @@ import { catchError, debounceTime, distinctUntilChanged, switchMap, tap } from '
 import { NgxChessBoardComponent, MoveChange, PieceIconInput, NgxChessBoardModule } from 'ngx-chess-board';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { ApiService, BestMove, Evaluation, EvaluationResponse, MovesResponse, Opening, TheoryMove } from '../services/api.service';
+import {
+  ApiService,
+  BestMove,
+  Evaluation,
+  EvaluationResponse,
+  MovesResponse,
+  Opening,
+  TheoryMove,
+  Video,
+  VideosResponse
+} from '../services/api.service';
 
 
 // ========== INTERFACES ==========
@@ -28,6 +39,10 @@ const FEN_DEBOUNCE_MS = 100;
 const MATE_CENTIPAWNS = 10000;
 // Écart en centipawns sous lequel la position est dite équilibrée
 const BALANCED_CENTIPAWNS = 30;
+// Délai d'attente d'un nom d'ouverture stable : chaque recherche YouTube entame le quota quotidien
+const VIDEOS_DEBOUNCE_MS = 1000;
+// Seules les adresses de lecture intégrée de YouTube sont ouvertes dans la page
+const YOUTUBE_EMBED_PREFIX = 'https://www.youtube.com/embed/';
 
 // ========== COMPONENT ==========
 
@@ -78,11 +93,21 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
   public isLoadingEvaluation = false;
   public evaluationError = '';
 
+  // Vidéos YouTube de l'ouverture en cours ; selectedVideo est celle lue dans la page
+  public videos: Video[] = [];
+  public videosOpening = '';
+  public isLoadingVideos = false;
+  public videosError = '';
+  public selectedVideo: Video | null = null;
+  public selectedVideoUrl: SafeResourceUrl | null = null;
+
 
 
   // ========== PRIVATE PROPERTIES ==========
   private boardStates: BoardState[] = [];
   private fenUpdateSubject = new Subject<string>();
+  // Nom de l'ouverture en cours, chaîne vide quand il n'y en a plus
+  private openingNameSubject = new Subject<string>();
 
 
   // ========== PIECE ICONS ==========
@@ -102,7 +127,11 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
   };
 
   // ========== CONSTRUCTOR ==========
-  constructor(private cdr: ChangeDetectorRef, private api: ApiService) {}
+  constructor(
+    private cdr: ChangeDetectorRef,
+    private api: ApiService,
+    private sanitizer: DomSanitizer
+  ) {}
 
 
 
@@ -115,6 +144,15 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
       tap(() => this.startLoadingMoves()),
       switchMap(fen => this.loadPosition(fen))
     ).subscribe(response => this.showEvaluation(response));
+
+    // Une recherche de vidéos par nouveau nom d'ouverture
+    this.openingNameSubject.pipe(
+      // Le nom change à chaque coup en début de partie : seul le dernier est recherché
+      debounceTime(VIDEOS_DEBOUNCE_MS),
+      distinctUntilChanged(),
+      tap(name => this.startLoadingVideos(name)),
+      switchMap(name => this.loadVideos(name))
+    ).subscribe(response => this.showVideos(response));
 
     // Trigger the handler for the initial position.
     this.fenUpdateSubject.next(this.fen);
@@ -161,6 +199,7 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
     // Le dernier nom connu est gardé quand la position n'a plus de nom d'ouverture
     if (response.opening !== null) {
       this.opening = response.opening;
+      this.openingNameSubject.next(response.opening.name);
     }
   }
 
@@ -248,6 +287,61 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
     if (this.bestMove !== null) {
       this.boardManager.move(this.bestMove.uci);
     }
+  }
+
+
+
+  // ========== VIDEOS ==========
+
+  private startLoadingVideos(name: string): void {
+    this.videosOpening = name;
+    this.videosError = '';
+    // Nom vide : plus d'ouverture en cours, le panneau et son lecteur disparaissent
+    if (name === '') {
+      this.closeVideo();
+      return;
+    }
+    this.isLoadingVideos = true;
+  }
+
+  // Aucune requête sans ouverture ; en cas d'erreur, garde le message et renvoie null
+  private loadVideos(name: string): Observable<VideosResponse | null> {
+    if (name === '') {
+      return of(null);
+    }
+
+    return this.api.getVideos(name).pipe(
+      catchError((error: HttpErrorResponse) => {
+        this.videosError = this.describeError(error);
+        return of(null);
+      })
+    );
+  }
+
+  // La vidéo en cours de lecture reste ouverte quand la liste change
+  private showVideos(response: VideosResponse | null): void {
+    this.isLoadingVideos = false;
+    if (response === null) {
+      this.videos = [];
+      return;
+    }
+    this.videos = response.videos;
+  }
+
+  public playVideo(video: Video): void {
+    if (!video.embed_url.startsWith(YOUTUBE_EMBED_PREFIX)) {
+      return;
+    }
+
+    this.selectedVideo = video;
+    const url = `${video.embed_url}?autoplay=1`;
+    // Angular refuse par défaut l'adresse d'un iframe : celle-ci est vérifiée juste au-dessus
+    this.selectedVideoUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
+  }
+
+  public closeVideo(): void {
+    this.selectedVideo = null;
+    this.selectedVideoUrl = null;
   }
 
 
@@ -383,6 +477,7 @@ public currentMoveIndex = 0;
   this.pgnMoves = []; // Clears individual moves
   this.boardStates.length = 0; // Clears the entire boardStates history
   this.opening = null;
+  this.openingNameSubject.next('');
   this.updateEvaluation(0);
 }
 

@@ -148,5 +148,57 @@
         <p *ngIf="bestMove === null">La partie est terminée.</p>
       </ng-container>
     </div>
+
+    <!-- Vidéos YouTube sur l'ouverture en cours -->
+    <div class="videos-panel" *ngIf="videosOpening !== ''">
+      <h2 class="panel-title">Vidéos : {{ videosOpening }}</h2>
+
+      <div class="loading-bar">
+        <mat-progress-bar *ngIf="isLoadingVideos" mode="indeterminate"></mat-progress-bar>
+      </div>
+
+      <p class="error-message" *ngIf="videosError">{{ videosError }}</p>
+
+      <p *ngIf="!isLoadingVideos && !videosError && videos.length === 0">
+        Aucune vidéo trouvée pour cette ouverture.
+      </p>
+
+      <!-- Lecture intégrée de la vidéo choisie -->
+      <div class="video-player" *ngIf="selectedVideoUrl !== null">
+        <iframe
+          [src]="selectedVideoUrl"
+          title="Lecteur vidéo YouTube"
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allowfullscreen
+          referrerpolicy="strict-origin-when-cross-origin">
+        </iframe>
+        <button mat-button (click)="closeVideo()">Fermer la vidéo</button>
+      </div>
+
+      <ul class="video-list" [class.loading]="isLoadingVideos">
+        <li class="video-item" *ngFor="let video of videos">
+          <button
+            class="video-thumbnail"
+            (click)="playVideo(video)"
+            matTooltip="Lire la vidéo ici"
+            matTooltipPosition="left">
+            <img [src]="video.thumbnail" alt="" />
+          </button>
+
+          <div class="video-details">
+            <!-- innerHTML : les titres de YouTube arrivent avec des entités HTML (&amp;, &#39;) -->
+            <a
+              class="video-title"
+              [href]="video.url"
+              target="_blank"
+              rel="noopener"
+              matTooltip="Ouvrir sur YouTube"
+              [innerHTML]="video.title">
+            </a>
+            <p class="video-meta">{{ video.channel }} · {{ video.views | number }} vues</p>
+          </div>
+        </li>
+      </ul>
+    </div>
   </div>
 </div>
