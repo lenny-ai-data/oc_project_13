@@ -92,7 +92,7 @@ def videos(opening: str) -> dict:
 
 @router.post("/agent")
 def ask_agent(request: AgentRequest) -> dict:
-    """Interroge l'agent : il choisit ses outils puis rédige un conseil pour la position."""
+    """Interroge l'agent : il choisit ses outils puis rédige un conseil, accompagné des vidéos qu'il a trouvées."""
     board = parse_fen(request.fen)
     # Nouvelle conversation si le client n'en fournit pas
     thread_id = request.thread_id or uuid.uuid4().hex

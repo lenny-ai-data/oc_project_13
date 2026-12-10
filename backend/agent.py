@@ -49,16 +49,17 @@ Méthode :
   évalue alors la position avec l'outil stockfish_evaluation.
 - Pour expliquer les idées de l'ouverture (plans, pièges, histoire), cherche son nom
   avec l'outil opening_knowledge et appuie-toi sur ces extraits plutôt que sur ta mémoire.
-- Quand l'ouverture est connue, propose des vidéos avec l'outil opening_videos,
+- Quand l'ouverture est connue, cherche des vidéos avec l'outil opening_videos,
   en lui passant le nom anglais de l'ouverture donné par lichess_theory.
+  L'interface affiche elle-même les vidéos trouvées : ne recopie ni leurs titres ni leurs liens.
 - N'appelle jamais deux fois le même outil : ses résultats restent valables.
   Dès que tu as les informations nécessaires, rédige ta réponse.
 - Ne propose jamais un coup absent de la liste des coups légaux.
 
 Réponse : en français, en notation algébrique (ex. Cf3, Fc4), claire et pédagogique,
 en quelques paragraphes courts. Cite le nom de l'ouverture quand il est connu,
-et l'URL de l'article Wikipédia utilisé. Termine par les vidéos proposées (titre et lien),
-ou indique simplement qu'aucune vidéo n'a été trouvée."""
+et l'URL de l'article Wikipédia utilisé. Si tu as cherché des vidéos, termine par une phrase :
+des vidéos sont proposées à l'écran, ou aucune vidéo n'a été trouvée."""
 
 
 # --- FONCTIONS ----------------------------------
@@ -95,19 +96,20 @@ def opening_knowledge(query: str) -> dict:
         return {"error": str(error)}
 
 
-@tool
-def opening_videos(opening: str) -> dict:
+# content_and_artifact : l'outil rend un résumé au LLM et, à part, les vidéos complètes pour l'interface
+@tool(response_format="content_and_artifact")
+def opening_videos(opening: str) -> tuple[dict, list]:
     """Vidéos YouTube explicatives sur une ouverture, recherchées par son nom anglais (ex. Italian Game)."""
     try:
         videos = search_videos(opening)
     except YoutubeError as error:
-        return {"error": str(error)}
+        return {"error": str(error)}, []
 
-    # Seuls le titre, la chaîne et le lien sont utiles au LLM
+    # Seuls le titre et la chaîne sont utiles au LLM : il ne recopie plus les liens
     summaries = []
     for video in videos:
-        summaries.append({"title": video["title"], "channel": video["channel"], "url": video["url"]})
-    return {"videos": summaries}
+        summaries.append({"title": video["title"], "channel": video["channel"]})
+    return {"videos": summaries}, videos
 
 
 TOOLS = [lichess_theory, stockfish_evaluation, opening_knowledge, opening_videos]
@@ -161,8 +163,17 @@ def last_turn(messages: list) -> list:
     return messages[last_question:]
 
 
+def found_videos(tool_messages: list) -> list:
+    """Vidéos complètes mises de côté par l'outil opening_videos ; liste vide s'il n'a pas été appelé."""
+    videos = []
+    for message in tool_messages:
+        if message.name == "opening_videos" and message.artifact:
+            videos = message.artifact
+    return videos
+
+
 def run_agent(board: chess.Board, question: str, thread_id: str) -> dict:
-    """Pose la question à l'agent dans la conversation thread_id ; retourne sa réponse et les outils utilisés."""
+    """Pose la question à l'agent dans la conversation thread_id ; retourne sa réponse, ses outils et ses vidéos."""
     question_message = HumanMessage(f"{describe_position(board)}\n\nQuestion : {question}")
     config = {"configurable": {"thread_id": thread_id}, "recursion_limit": RECURSION_LIMIT}
     mongodb_uri = os.getenv("MONGODB_URI", DEFAULT_MONGODB_URI)
@@ -181,7 +192,8 @@ def run_agent(board: chess.Board, question: str, thread_id: str) -> dict:
         raise AgentError("L'agent n'a pas conclu dans le nombre d'étapes autorisé") from error
 
     turn = last_turn(result["messages"])
-    tools_used = [message.name for message in turn if isinstance(message, ToolMessage)]
+    tool_messages = [message for message in turn if isinstance(message, ToolMessage)]
+    tools_used = [message.name for message in tool_messages]
     # .text garde la réponse finale, sans le bloc de raisonnement du modèle
     answer = result["messages"][-1].text
-    return {"answer": answer, "tools_used": tools_used}
+    return {"answer": answer, "tools_used": tools_used, "videos": found_videos(tool_messages)}

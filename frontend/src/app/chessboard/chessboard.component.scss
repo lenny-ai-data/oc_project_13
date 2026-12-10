@@ -23,6 +23,10 @@
   padding-top: 10px;
 }
 
+.agent-section {
+  padding-top: 10px;
+}
+
 .navigation-controls {
   display: flex;
   justify-content: center;
@@ -83,14 +87,12 @@
 }
 
 .theory-panel,
-.evaluation-panel,
-.videos-panel {
+.evaluation-panel {
   width: 380px;
   max-width: 92vw;
 }
 
-.evaluation-panel,
-.videos-panel {
+.evaluation-panel {
   margin-top: 16px;
 }
 
@@ -166,16 +168,20 @@
   }
 }
 
+.agent-videos {
+  margin-top: 12px;
+}
+
+.agent-videos-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
 .video-list {
   margin: 0;
   padding: 0;
   list-style: none;
-
-  // Vidéos de l'ouverture précédente : grisées et non cliquables pendant le chargement
-  &.loading {
-    opacity: 0.5;
-    pointer-events: none;
-  }
 }
 
 .video-item {
@@ -206,6 +212,68 @@
 
 .video-meta {
   margin: 4px 0 0;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.agent-panel {
+  width: 420px;
+  max-width: 92vw;
+}
+
+.agent-form {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+
+  // Champ de saisie sur toute la largeur restante
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid #757575;
+    border-radius: 4px;
+    font: inherit;
+  }
+}
+
+.agent-exchange {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.agent-question {
+  margin: 0 0 8px;
+  font-weight: 500;
+}
+
+// Réponse de l'agent, rendue en Markdown
+.agent-answer {
+  display: block;
+
+  // Titres de la réponse ramenés à la taille d'un intertitre
+  h1,
+  h2,
+  h3 {
+    margin: 12px 0 6px;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  ul,
+  ol {
+    padding-left: 20px;
+  }
+
+  // Les adresses longues passent à la ligne au lieu d'élargir le panneau
+  a {
+    overflow-wrap: anywhere;
+  }
+}
+
+.agent-sources {
   font-size: 13px;
   color: rgba(0, 0, 0, 0.6);
 }

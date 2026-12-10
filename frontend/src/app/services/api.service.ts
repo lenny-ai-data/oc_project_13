@@ -54,16 +54,13 @@ export interface Video {
   embed_url: string;
 }
 
-export interface VideosResponse {
-  opening: string;
-  videos: Video[];
-}
-
 export interface AgentResponse {
   fen: string;
   thread_id: string;
   answer: string;
   tools_used: string[];
+  // Vidéos trouvées par l'outil opening_videos pendant cette réponse ; vide s'il n'a pas été appelé
+  videos: Video[];
 }
 
 // ========== SERVICE ==========
@@ -87,12 +84,6 @@ export class ApiService {
   public getEvaluation(fen: string): Observable<EvaluationResponse> {
     const url = `${this.baseUrl}/evaluate/${encodeURI(fen)}`;
     return this.http.get<EvaluationResponse>(url);
-  }
-
-  // Vidéos YouTube explicatives sur une ouverture ; liste vide si aucune
-  public getVideos(opening: string): Observable<VideosResponse> {
-    const url = `${this.baseUrl}/videos/${encodeURIComponent(opening)}`;
-    return this.http.get<VideosResponse>(url);
   }
 
   // Conseil de l'agent ; threadId absent = nouvelle conversation, question absente = question par défaut

@@ -148,57 +148,97 @@
         <p *ngIf="bestMove === null">La partie est terminée.</p>
       </ng-container>
     </div>
+  </div>
 
-    <!-- Vidéos YouTube sur l'ouverture en cours -->
-    <div class="videos-panel" *ngIf="videosOpening !== ''">
-      <h2 class="panel-title">Vidéos : {{ videosOpening }}</h2>
+  <!-- Section Agent : conseil rédigé à la demande -->
+  <div class="agent-section">
+    <div class="agent-panel">
+      <h2 class="panel-title">Conseil de l'agent</h2>
 
       <div class="loading-bar">
-        <mat-progress-bar *ngIf="isLoadingVideos" mode="indeterminate"></mat-progress-bar>
+        <mat-progress-bar *ngIf="isLoadingAgent" mode="indeterminate"></mat-progress-bar>
       </div>
 
-      <p class="error-message" *ngIf="videosError">{{ videosError }}</p>
+      <button
+        mat-flat-button
+        color="primary"
+        (click)="askAdvice()"
+        [disabled]="isLoadingAgent">
+        Demander un conseil
+      </button>
 
-      <p *ngIf="!isLoadingVideos && !videosError && videos.length === 0">
-        Aucune vidéo trouvée pour cette ouverture.
+      <!-- Question libre ; la touche Entrée l'envoie aussi -->
+      <form class="agent-form" (ngSubmit)="askQuestion()">
+        <input
+          name="question"
+          [(ngModel)]="agentQuestion"
+          [disabled]="isLoadingAgent"
+          placeholder="Ou poser une question sur la position"
+          aria-label="Question à l'agent"
+          autocomplete="off" />
+        <button
+          mat-stroked-button
+          color="primary"
+          type="submit"
+          [disabled]="isLoadingAgent || agentQuestion.trim() === ''">
+          Envoyer
+        </button>
+      </form>
+
+      <p *ngIf="isLoadingAgent">
+        L'agent consulte ses sources : la réponse arrive en une dizaine de secondes.
       </p>
 
-      <!-- Lecture intégrée de la vidéo choisie -->
-      <div class="video-player" *ngIf="selectedVideoUrl !== null">
-        <iframe
-          [src]="selectedVideoUrl"
-          title="Lecteur vidéo YouTube"
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          allowfullscreen
-          referrerpolicy="strict-origin-when-cross-origin">
-        </iframe>
-        <button mat-button (click)="closeVideo()">Fermer la vidéo</button>
-      </div>
+      <p class="error-message" *ngIf="agentError">{{ agentError }}</p>
 
-      <ul class="video-list" [class.loading]="isLoadingVideos">
-        <li class="video-item" *ngFor="let video of videos">
-          <button
-            class="video-thumbnail"
-            (click)="playVideo(video)"
-            matTooltip="Lire la vidéo ici"
-            matTooltipPosition="left">
-            <img [src]="video.thumbnail" alt="" />
-          </button>
+      <!-- Échanges de la partie, le plus récent en premier -->
+      <div class="agent-exchange" *ngFor="let exchange of agentExchanges; let first = first">
+        <p class="agent-question">{{ exchange.question }}</p>
+        <markdown class="agent-answer" [data]="exchange.answer"></markdown>
+        <p class="agent-sources" *ngIf="exchange.sources">Sources consultées : {{ exchange.sources }}</p>
 
-          <div class="video-details">
-            <!-- innerHTML : les titres de YouTube arrivent avec des entités HTML (&amp;, &#39;) -->
-            <a
-              class="video-title"
-              [href]="video.url"
-              target="_blank"
-              rel="noopener"
-              matTooltip="Ouvrir sur YouTube"
-              [innerHTML]="video.title">
-            </a>
-            <p class="video-meta">{{ video.channel }} · {{ video.views | number }} vues</p>
+        <!-- Vidéos proposées par l'agent : un seul bloc, sous sa réponse la plus récente -->
+        <div class="agent-videos" *ngIf="first && videos.length > 0">
+          <h3 class="agent-videos-title">Vidéos proposées par l'agent</h3>
+
+          <!-- Lecture intégrée de la vidéo choisie -->
+          <div class="video-player" *ngIf="selectedVideoUrl !== null">
+            <iframe
+              [src]="selectedVideoUrl"
+              title="Lecteur vidéo YouTube"
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowfullscreen
+              referrerpolicy="strict-origin-when-cross-origin">
+            </iframe>
+            <button mat-button (click)="closeVideo()">Fermer la vidéo</button>
           </div>
-        </li>
-      </ul>
+
+          <ul class="video-list">
+            <li class="video-item" *ngFor="let video of videos">
+              <button
+                class="video-thumbnail"
+                (click)="playVideo(video)"
+                matTooltip="Lire la vidéo ici"
+                matTooltipPosition="left">
+                <img [src]="video.thumbnail" alt="" />
+              </button>
+
+              <div class="video-details">
+                <!-- innerHTML : les titres de YouTube arrivent avec des entités HTML (&amp;, &#39;) -->
+                <a
+                  class="video-title"
+                  [href]="video.url"
+                  target="_blank"
+                  rel="noopener"
+                  matTooltip="Ouvrir sur YouTube"
+                  [innerHTML]="video.title">
+                </a>
+                <p class="video-meta">{{ video.channel }} · {{ video.views | number }} vues</p>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
     </div>
   </div>
 </div>

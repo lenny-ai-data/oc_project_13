@@ -1,8 +1,9 @@
 import { Component, ViewChild, OnInit, AfterViewInit, ChangeDetectorRef, ViewEncapsulation } from '@angular/core';
-import { Observable, Subject, of } from 'rxjs';
+import { Observable, Subject, Subscription, of } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, switchMap, tap } from 'rxjs/operators';
 import { NgxChessBoardComponent, MoveChange, PieceIconInput, NgxChessBoardModule } from 'ngx-chess-board';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -10,7 +11,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MarkdownModule } from 'ngx-markdown';
 import {
+  AgentResponse,
   ApiService,
   BestMove,
   Evaluation,
@@ -18,8 +21,7 @@ import {
   MovesResponse,
   Opening,
   TheoryMove,
-  Video,
-  VideosResponse
+  Video
 } from '../services/api.service';
 
 
@@ -31,6 +33,13 @@ interface BoardState {
   pgn: string;
 }
 
+// Un échange avec l'agent : la question posée, sa réponse en Markdown et les sources consultées
+interface AgentExchange {
+  question: string;
+  answer: string;
+  sources: string;
+}
+
 // ========== CONSTANTS ==========
 
 // Délai d'attente d'une position stable, en millisecondes
@@ -39,10 +48,17 @@ const FEN_DEBOUNCE_MS = 100;
 const MATE_CENTIPAWNS = 10000;
 // Écart en centipawns sous lequel la position est dite équilibrée
 const BALANCED_CENTIPAWNS = 30;
-// Délai d'attente d'un nom d'ouverture stable : chaque recherche YouTube entame le quota quotidien
-const VIDEOS_DEBOUNCE_MS = 1000;
 // Seules les adresses de lecture intégrée de YouTube sont ouvertes dans la page
 const YOUTUBE_EMBED_PREFIX = 'https://www.youtube.com/embed/';
+// Question envoyée par le bouton de conseil
+const ADVICE_QUESTION = 'Quels coups me conseilles-tu dans cette position ?';
+// Nom affiché pour chaque outil de l'agent (backend/agent.py)
+const TOOL_LABELS: Record<string, string> = {
+  lichess_theory: 'coups des maîtres (Lichess)',
+  stockfish_evaluation: 'évaluation Stockfish',
+  opening_knowledge: 'articles Wikipédia',
+  opening_videos: 'vidéos YouTube'
+};
 
 // ========== COMPONENT ==========
 
@@ -54,12 +70,14 @@ const YOUTUBE_EMBED_PREFIX = 'https://www.youtube.com/embed/';
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     NgxChessBoardModule,
     MatToolbarModule,
     MatIconModule,
     MatTooltipModule,
     MatButtonModule,
-    MatProgressBarModule
+    MatProgressBarModule,
+    MarkdownModule
   ]
 })
 export class ChessBoardComponent implements OnInit, AfterViewInit {
@@ -93,21 +111,26 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
   public isLoadingEvaluation = false;
   public evaluationError = '';
 
-  // Vidéos YouTube de l'ouverture en cours ; selectedVideo est celle lue dans la page
+  // Dernières vidéos proposées par l'agent ; selectedVideo est celle lue dans la page
   public videos: Video[] = [];
-  public videosOpening = '';
-  public isLoadingVideos = false;
-  public videosError = '';
   public selectedVideo: Video | null = null;
   public selectedVideoUrl: SafeResourceUrl | null = null;
+
+  // Agent : question en cours de saisie et échanges de la partie, le plus récent en premier
+  public agentQuestion = '';
+  public agentExchanges: AgentExchange[] = [];
+  public isLoadingAgent = false;
+  public agentError = '';
 
 
 
   // ========== PRIVATE PROPERTIES ==========
+  // Identifiant de la conversation, donné par l'API à la première réponse et gardé jusqu'à la réinitialisation
+  private agentThreadId: string | undefined = undefined;
+  // Requête en cours vers l'agent, pour pouvoir l'abandonner à la réinitialisation
+  private agentSubscription: Subscription | null = null;
   private boardStates: BoardState[] = [];
   private fenUpdateSubject = new Subject<string>();
-  // Nom de l'ouverture en cours, chaîne vide quand il n'y en a plus
-  private openingNameSubject = new Subject<string>();
 
 
   // ========== PIECE ICONS ==========
@@ -144,15 +167,6 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
       tap(() => this.startLoadingMoves()),
       switchMap(fen => this.loadPosition(fen))
     ).subscribe(response => this.showEvaluation(response));
-
-    // Une recherche de vidéos par nouveau nom d'ouverture
-    this.openingNameSubject.pipe(
-      // Le nom change à chaque coup en début de partie : seul le dernier est recherché
-      debounceTime(VIDEOS_DEBOUNCE_MS),
-      distinctUntilChanged(),
-      tap(name => this.startLoadingVideos(name)),
-      switchMap(name => this.loadVideos(name))
-    ).subscribe(response => this.showVideos(response));
 
     // Trigger the handler for the initial position.
     this.fenUpdateSubject.next(this.fen);
@@ -199,7 +213,6 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
     // Le dernier nom connu est gardé quand la position n'a plus de nom d'ouverture
     if (response.opening !== null) {
       this.opening = response.opening;
-      this.openingNameSubject.next(response.opening.name);
     }
   }
 
@@ -293,41 +306,6 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
 
   // ========== VIDEOS ==========
 
-  private startLoadingVideos(name: string): void {
-    this.videosOpening = name;
-    this.videosError = '';
-    // Nom vide : plus d'ouverture en cours, le panneau et son lecteur disparaissent
-    if (name === '') {
-      this.closeVideo();
-      return;
-    }
-    this.isLoadingVideos = true;
-  }
-
-  // Aucune requête sans ouverture ; en cas d'erreur, garde le message et renvoie null
-  private loadVideos(name: string): Observable<VideosResponse | null> {
-    if (name === '') {
-      return of(null);
-    }
-
-    return this.api.getVideos(name).pipe(
-      catchError((error: HttpErrorResponse) => {
-        this.videosError = this.describeError(error);
-        return of(null);
-      })
-    );
-  }
-
-  // La vidéo en cours de lecture reste ouverte quand la liste change
-  private showVideos(response: VideosResponse | null): void {
-    this.isLoadingVideos = false;
-    if (response === null) {
-      this.videos = [];
-      return;
-    }
-    this.videos = response.videos;
-  }
-
   public playVideo(video: Video): void {
     if (!video.embed_url.startsWith(YOUTUBE_EMBED_PREFIX)) {
       return;
@@ -342,6 +320,87 @@ export class ChessBoardComponent implements OnInit, AfterViewInit {
   public closeVideo(): void {
     this.selectedVideo = null;
     this.selectedVideoUrl = null;
+  }
+
+
+
+  // ========== AGENT ==========
+
+  public askAdvice(): void {
+    this.askAgent(ADVICE_QUESTION);
+  }
+
+  public askQuestion(): void {
+    const question = this.agentQuestion.trim();
+    if (question === '') {
+      return;
+    }
+
+    this.agentQuestion = '';
+    this.askAgent(question);
+  }
+
+  // L'agent n'est interrogé qu'à la demande : sa réponse prend une dizaine de secondes
+  private askAgent(question: string): void {
+    this.isLoadingAgent = true;
+    this.agentError = '';
+
+    const request = this.api.askAgent(this.fen, question, this.agentThreadId);
+    this.agentSubscription = request.subscribe({
+      next: response => this.showAgentAnswer(question, response),
+      error: (error: HttpErrorResponse) => this.showAgentError(error)
+    });
+  }
+
+  private showAgentAnswer(question: string, response: AgentResponse): void {
+    this.isLoadingAgent = false;
+    // Même identifiant renvoyé aux questions suivantes : l'agent se souvient de la conversation
+    this.agentThreadId = response.thread_id;
+
+    const exchange: AgentExchange = {
+      question: question,
+      answer: response.answer,
+      sources: this.describeTools(response.tools_used)
+    };
+    this.agentExchanges.unshift(exchange);
+
+    // Un seul bloc de vidéos : remplacé seulement quand l'agent en a cherché de nouvelles
+    if (response.videos.length > 0) {
+      this.videos = response.videos;
+    }
+  }
+
+  private showAgentError(error: HttpErrorResponse): void {
+    this.isLoadingAgent = false;
+    this.agentError = this.describeError(error);
+  }
+
+  // Noms lisibles des outils utilisés par l'agent, chacun cité une seule fois
+  private describeTools(tools: string[]): string {
+    const labels: string[] = [];
+    for (const tool of tools) {
+      const label = TOOL_LABELS[tool] || tool;
+      if (!labels.includes(label)) {
+        labels.push(label);
+      }
+    }
+    return labels.join(', ');
+  }
+
+  // Nouvelle partie, nouvelle conversation : la réponse encore attendue est abandonnée
+  private resetAgent(): void {
+    if (this.agentSubscription !== null) {
+      this.agentSubscription.unsubscribe();
+      this.agentSubscription = null;
+    }
+
+    this.agentThreadId = undefined;
+    this.agentExchanges = [];
+    this.agentQuestion = '';
+    this.isLoadingAgent = false;
+    this.agentError = '';
+    this.videos = [];
+    this.closeVideo();
   }
 
 
@@ -477,7 +536,7 @@ public currentMoveIndex = 0;
   this.pgnMoves = []; // Clears individual moves
   this.boardStates.length = 0; // Clears the entire boardStates history
   this.opening = null;
-  this.openingNameSubject.next('');
+  this.resetAgent();
   this.updateEvaluation(0);
 }
 
