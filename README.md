@@ -20,6 +20,12 @@ P13/
 │   └── rag/
 │       ├── collect_wikipedia.py  # collecte des articles Wikipédia FR sur les ouvertures
 │       └── index_wikipedia.py    # découpage, embeddings mistral-embed, chargement dans Milvus
+├── frontend/             # interface Angular (voir frontend/README.md)
+│   ├── proxy.conf.json   # relais de /api vers le backend pendant le développement
+│   └── src/app/
+│       ├── chessboard/   # composant principal : échiquier, analyse et conseil de l'agent
+│       └── services/
+│           └── api.service.ts  # appels à l'API
 ├── data/                 # articles collectés (non versionné)
 ├── tests/                # tests pytest, sans réseau
 ├── docker-compose.yml    # services backend, mongodb, milvus (+ etcd, minio)
@@ -30,7 +36,7 @@ P13/
 
 ## Installation
 
-Prérequis : [uv](https://docs.astral.sh/uv/) et Docker Desktop.
+Prérequis : [uv](https://docs.astral.sh/uv/), Docker Desktop et, pour l'interface, Node.js (testé avec la version 24).
 
 ```powershell
 uv sync
@@ -56,7 +62,7 @@ Renseigner ensuite dans `.env` :
 | GET | `/api/v1/evaluate/{fen}` | évaluation Stockfish (point de vue des Blancs) et meilleur coup |
 | GET | `/api/v1/vector-search?query=...&limit=5` | extraits d'articles Wikipédia les plus proches de la requête (ex. une ouverture) |
 | GET | `/api/v1/videos/{opening}` | vidéos YouTube explicatives (liens de lecture et d'intégration) ; liste vide si aucune |
-| POST | `/api/v1/agent` | conseil de l'agent ; corps `{"fen", "question", "thread_id"}`, seul `fen` est obligatoire |
+| POST | `/api/v1/agent` | conseil de l'agent ; corps `{"fen", "question", "thread_id"}`, seul `fen` est obligatoire ; renvoie la réponse, les outils utilisés et les vidéos trouvées |
 
 L'agent renvoie un `thread_id` : le renvoyer dans la requête suivante pour continuer la même conversation.
 
@@ -90,3 +96,20 @@ Lancer les tests avec la couverture :
 ```powershell
 uv run pytest --cov=backend --cov-report=term-missing
 ```
+
+## Interface
+
+Les services Docker lancés, dans `frontend/` :
+
+```powershell
+npm ci
+npm start
+```
+
+L'interface est servie sur http://localhost:4200 :
+
+- **Coups théoriques** de la position (Lichess), cliquables pour les jouer.
+- **Hors théorie** : évaluation Stockfish, avec une jauge à côté de l'échiquier et le meilleur coup.
+- **Conseil de l'agent**, à la demande (bouton ou question libre) : réponse en une dizaine de secondes, sources
+  consultées, et vidéos YouTube proposées par l'agent, lisibles dans la page. La conversation est gardée
+  jusqu'à la réinitialisation de la partie.

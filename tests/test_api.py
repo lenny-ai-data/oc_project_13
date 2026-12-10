@@ -24,7 +24,8 @@ def test_endpoints_with_mocked_services(monkeypatch):
     """Les endpoints renvoient le résultat des services ; l'agent crée un thread_id s'il manque."""
     monkeypatch.setattr(main, "get_theory_moves", lambda fen: {"opening": None, "moves": []})
     monkeypatch.setattr(main, "evaluate_position", lambda board: {"evaluation": {"type": "cp", "value": 39}})
-    monkeypatch.setattr(main, "run_agent", lambda board, question, thread_id: {"answer": "ok", "tools_used": []})
+    agent_result = {"answer": "ok", "tools_used": [], "videos": []}
+    monkeypatch.setattr(main, "run_agent", lambda board, question, thread_id: agent_result)
     monkeypatch.setattr(main, "search_articles", lambda query, limit: [{"title": "Défense sicilienne"}])
     monkeypatch.setattr(main, "search_videos", lambda opening: [])
 

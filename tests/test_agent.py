@@ -1,6 +1,8 @@
 """Test du graphe LangGraph avec un LLM simulé et une mémoire en RAM (sans Mistral ni MongoDB)."""
 
 # --- IMPORT MODULES ----------------------------------
+import json
+
 import agent
 import chess
 from langchain_core.messages import AIMessage, HumanMessage
@@ -54,17 +56,24 @@ def test_opening_knowledge(monkeypatch):
 
 
 def test_opening_videos(monkeypatch):
-    """L'outil vidéo ne transmet au LLM que le titre, la chaîne et le lien ; l'erreur lui est rendue."""
+    """L'outil vidéo résume au LLM le titre et la chaîne, et garde les vidéos complètes pour l'interface."""
     video = {"title": "Italian Game", "channel": "Chess Club", "url": "https://youtu.be/1", "views": 50000}
-    monkeypatch.setattr(agent, "search_videos", lambda opening: [video])
-    summary = {"title": "Italian Game", "channel": "Chess Club", "url": "https://youtu.be/1"}
-    assert agent.opening_videos.invoke({"opening": "Italian Game"}) == {"videos": [summary]}
+    # Appel au format du LLM : l'outil répond alors par un ToolMessage, comme dans le graphe
+    tool_call = {"name": "opening_videos", "args": {"opening": "Italian Game"}, "id": "appel-1", "type": "tool_call"}
 
+    monkeypatch.setattr(agent, "search_videos", lambda opening: [video])
+    message = agent.opening_videos.invoke(tool_call)
+    assert json.loads(message.content) == {"videos": [{"title": "Italian Game", "channel": "Chess Club"}]}
+    assert agent.found_videos([message]) == [video]
+
+    # Panne de YouTube : l'erreur est rendue au LLM, aucune vidéo à afficher
     def raise_error(opening):
         raise agent.YoutubeError("Quota YouTube atteint")
 
     monkeypatch.setattr(agent, "search_videos", raise_error)
-    assert agent.opening_videos.invoke({"opening": "Italian Game"}) == {"error": "Quota YouTube atteint"}
+    message = agent.opening_videos.invoke(tool_call)
+    assert json.loads(message.content) == {"error": "Quota YouTube atteint"}
+    assert agent.found_videos([message]) == []
 
 
 def test_graph_uses_tool_and_remembers_conversation(monkeypatch):

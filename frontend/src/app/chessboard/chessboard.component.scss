@@ -1,0 +1,303 @@
+.adaptive-layout {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 20px;
+}
+
+.chess-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  // Largeur de l'échiquier : la liste des coups passe à la ligne au lieu d'élargir le bloc
+  width: min-content;
+}
+
+.analysis-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 10px;
+}
+
+.agent-section {
+  padding-top: 10px;
+}
+
+.navigation-controls {
+  display: flex;
+  justify-content: center;
+}
+
+.moves-display {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.moves-container {
+  text-align: center;
+}
+
+.board-and-gauge-wrapper {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+// Jauge fine à gauche de l'échiquier ; sa place est réservée même quand elle est masquée
+.evaluation-gauge {
+  position: relative;
+  width: 14px;
+  border-radius: 2px;
+  outline: 1px solid #757575;
+  overflow: hidden;
+
+  &.hidden {
+    visibility: hidden;
+  }
+
+  &.loading {
+    opacity: 0.5;
+  }
+}
+
+.gauge-black {
+  background: #404040;
+  transition: height 0.3s;
+}
+
+.gauge-white {
+  background: #ffffff;
+  transition: height 0.3s;
+}
+
+// Repère de l'égalité, au milieu de la jauge
+.gauge-middle {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 2px;
+  margin-top: -1px;
+  background: #b58863;
+}
+
+.theory-panel,
+.evaluation-panel {
+  width: 380px;
+  max-width: 92vw;
+}
+
+.evaluation-panel {
+  margin-top: 16px;
+}
+
+.evaluation-label {
+  margin: 0 0 8px;
+  font-weight: 500;
+}
+
+.panel-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+// Hauteur réservée : le panneau ne bouge pas quand la barre apparaît
+.loading-bar {
+  height: 4px;
+  margin-bottom: 8px;
+}
+
+.opening-name {
+  margin: 0 0 8px;
+  font-weight: 500;
+}
+
+.error-message {
+  color: #b00020;
+}
+
+.theory-moves {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 6px 8px;
+    text-align: right;
+  }
+
+  th:first-child,
+  td:first-child {
+    text-align: left;
+  }
+
+  // Coups de la position précédente : grisés et non cliquables pendant le chargement
+  &.loading {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+
+.theory-move {
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.06);
+  }
+}
+
+.theory-san {
+  font-weight: 500;
+}
+
+.video-player {
+  margin-bottom: 12px;
+
+  // Lecteur au format 16:9, sur toute la largeur du panneau
+  iframe {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 0;
+  }
+}
+
+.agent-videos {
+  margin-top: 12px;
+}
+
+.agent-videos-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.video-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.video-item {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+// Miniature cliquable : un bouton sans son habillage par défaut
+.video-thumbnail {
+  flex: none;
+  width: 140px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  img {
+    display: block;
+    width: 100%;
+    border-radius: 4px;
+  }
+}
+
+.video-title {
+  font-weight: 500;
+}
+
+.video-meta {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.6);
+}
+
+// Panneau limité à la hauteur de la fenêtre, moins la barre d'outils et les marges :
+// la page ne s'allonge pas avec la conversation, l'échiquier reste visible
+.agent-panel {
+  display: flex;
+  flex-direction: column;
+  width: 420px;
+  max-width: 92vw;
+  max-height: calc(100vh - 140px);
+
+  // Quand la place manque, seule la conversation se réduit (et défile)
+  > :not(.agent-conversation) {
+    flex-shrink: 0;
+  }
+
+  // Bouton de conseil à sa largeur naturelle, pas étiré par la colonne
+  > button {
+    align-self: flex-start;
+  }
+}
+
+// Seule la conversation défile ; le bouton et le champ de question restent en haut
+.agent-conversation {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  // Place pour la barre de défilement, sans recouvrir le texte
+  padding-right: 8px;
+}
+
+.agent-form {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+
+  // Champ de saisie sur toute la largeur restante
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px;
+    border: 1px solid #757575;
+    border-radius: 4px;
+    font: inherit;
+  }
+}
+
+.agent-exchange {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.agent-question {
+  margin: 0 0 8px;
+  font-weight: 500;
+}
+
+// Réponse de l'agent, rendue en Markdown
+.agent-answer {
+  display: block;
+
+  // Titres de la réponse ramenés à la taille d'un intertitre
+  h1,
+  h2,
+  h3 {
+    margin: 12px 0 6px;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  ul,
+  ol {
+    padding-left: 20px;
+  }
+
+  // Les adresses longues passent à la ligne au lieu d'élargir le panneau
+  a {
+    overflow-wrap: anywhere;
+  }
+}
+
+.agent-sources {
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.6);
+}
