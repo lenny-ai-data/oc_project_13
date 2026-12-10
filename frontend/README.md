@@ -1,6 +1,7 @@
 # Interface Angular
 
-Interface de l'agent IA d'ouvertures : un échiquier interactif, sur lequel on joue les coups de la partie.
+Interface de l'agent IA d'ouvertures : un échiquier interactif, sur lequel on joue les coups de la partie,
+les coups théoriques ou l'évaluation Stockfish de la position, et le conseil de l'agent avec ses vidéos.
 Le projet complet est décrit dans le [README racine](../README.md).
 
 ## Lancer l'interface

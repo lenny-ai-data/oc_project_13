@@ -191,52 +191,54 @@
 
       <p class="error-message" *ngIf="agentError">{{ agentError }}</p>
 
-      <!-- Échanges de la partie, le plus récent en premier -->
-      <div class="agent-exchange" *ngFor="let exchange of agentExchanges; let first = first">
-        <p class="agent-question">{{ exchange.question }}</p>
-        <markdown class="agent-answer" [data]="exchange.answer"></markdown>
-        <p class="agent-sources" *ngIf="exchange.sources">Sources consultées : {{ exchange.sources }}</p>
+      <!-- Échanges de la partie, le plus récent en premier, dans une zone qui défile seule -->
+      <div class="agent-conversation">
+        <div class="agent-exchange" *ngFor="let exchange of agentExchanges; let first = first">
+          <p class="agent-question">{{ exchange.question }}</p>
+          <markdown class="agent-answer" [data]="exchange.answer"></markdown>
+          <p class="agent-sources" *ngIf="exchange.sources">Sources consultées : {{ exchange.sources }}</p>
 
-        <!-- Vidéos proposées par l'agent : un seul bloc, sous sa réponse la plus récente -->
-        <div class="agent-videos" *ngIf="first && videos.length > 0">
-          <h3 class="agent-videos-title">Vidéos proposées par l'agent</h3>
+          <!-- Vidéos proposées par l'agent : un seul bloc, sous sa réponse la plus récente -->
+          <div class="agent-videos" *ngIf="first && videos.length > 0">
+            <h3 class="agent-videos-title">Vidéos proposées par l'agent</h3>
 
-          <!-- Lecture intégrée de la vidéo choisie -->
-          <div class="video-player" *ngIf="selectedVideoUrl !== null">
-            <iframe
-              [src]="selectedVideoUrl"
-              title="Lecteur vidéo YouTube"
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-              allowfullscreen
-              referrerpolicy="strict-origin-when-cross-origin">
-            </iframe>
-            <button mat-button (click)="closeVideo()">Fermer la vidéo</button>
+            <!-- Lecture intégrée de la vidéo choisie -->
+            <div class="video-player" *ngIf="selectedVideoUrl !== null">
+              <iframe
+                [src]="selectedVideoUrl"
+                title="Lecteur vidéo YouTube"
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allowfullscreen
+                referrerpolicy="strict-origin-when-cross-origin">
+              </iframe>
+              <button mat-button (click)="closeVideo()">Fermer la vidéo</button>
+            </div>
+
+            <ul class="video-list">
+              <li class="video-item" *ngFor="let video of videos">
+                <button
+                  class="video-thumbnail"
+                  (click)="playVideo(video)"
+                  matTooltip="Lire la vidéo ici"
+                  matTooltipPosition="left">
+                  <img [src]="video.thumbnail" alt="" />
+                </button>
+
+                <div class="video-details">
+                  <!-- innerHTML : les titres de YouTube arrivent avec des entités HTML (&amp;, &#39;) -->
+                  <a
+                    class="video-title"
+                    [href]="video.url"
+                    target="_blank"
+                    rel="noopener"
+                    matTooltip="Ouvrir sur YouTube"
+                    [innerHTML]="video.title">
+                  </a>
+                  <p class="video-meta">{{ video.channel }} · {{ video.views | number }} vues</p>
+                </div>
+              </li>
+            </ul>
           </div>
-
-          <ul class="video-list">
-            <li class="video-item" *ngFor="let video of videos">
-              <button
-                class="video-thumbnail"
-                (click)="playVideo(video)"
-                matTooltip="Lire la vidéo ici"
-                matTooltipPosition="left">
-                <img [src]="video.thumbnail" alt="" />
-              </button>
-
-              <div class="video-details">
-                <!-- innerHTML : les titres de YouTube arrivent avec des entités HTML (&amp;, &#39;) -->
-                <a
-                  class="video-title"
-                  [href]="video.url"
-                  target="_blank"
-                  rel="noopener"
-                  matTooltip="Ouvrir sur YouTube"
-                  [innerHTML]="video.title">
-                </a>
-                <p class="video-meta">{{ video.channel }} · {{ video.views | number }} vues</p>
-              </div>
-            </li>
-          </ul>
         </div>
       </div>
     </div>

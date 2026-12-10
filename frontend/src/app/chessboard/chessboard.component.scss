@@ -216,9 +216,33 @@
   color: rgba(0, 0, 0, 0.6);
 }
 
+// Panneau limité à la hauteur de la fenêtre, moins la barre d'outils et les marges :
+// la page ne s'allonge pas avec la conversation, l'échiquier reste visible
 .agent-panel {
+  display: flex;
+  flex-direction: column;
   width: 420px;
   max-width: 92vw;
+  max-height: calc(100vh - 140px);
+
+  // Quand la place manque, seule la conversation se réduit (et défile)
+  > :not(.agent-conversation) {
+    flex-shrink: 0;
+  }
+
+  // Bouton de conseil à sa largeur naturelle, pas étiré par la colonne
+  > button {
+    align-self: flex-start;
+  }
+}
+
+// Seule la conversation défile ; le bouton et le champ de question restent en haut
+.agent-conversation {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  // Place pour la barre de défilement, sans recouvrir le texte
+  padding-right: 8px;
 }
 
 .agent-form {
