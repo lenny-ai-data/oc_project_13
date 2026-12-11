@@ -5,7 +5,8 @@ services:
     ports:
       - "${FRONTEND_PORT:-80}:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
   backend:
     build:
@@ -22,9 +23,20 @@ services:
       - STOCKFISH_PATH=/usr/games/stockfish
       - MONGODB_URI=mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017
       - MILVUS_URI=http://milvus:19530
+    # Prêt quand l'API répond ; Python plutôt que curl, absent de l'image slim
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/healthcheck')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    # Démarré seulement quand les deux bases répondent à leur healthcheck
     depends_on:
-      - mongodb
-      - milvus
+      mongodb:
+        condition: service_healthy
+      milvus:
+        condition: service_healthy
 
   # Mémoire de l'agent, joignable seulement depuis le réseau Docker (aucun port publié)
   mongodb:
@@ -34,6 +46,12 @@ services:
       - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
     volumes:
       - mongo-data:/data/db
+    # Prête quand elle répond à un ping (mongosh est fourni par l'image)
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # Base vectorielle du RAG ; port publié pour lancer l'indexation depuis l'hôte
   milvus:
@@ -52,7 +70,9 @@ services:
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
       interval: 30s
+      # Vérifié toutes les 5 s pendant le démarrage, pour ne pas faire attendre le backend 30 s de trop
       start_period: 90s
+      start_interval: 5s
       timeout: 20s
       retries: 3
     depends_on:
