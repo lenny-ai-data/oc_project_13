@@ -1,0 +1,4 @@
+# Exclus du contexte de build Docker : réinstallés ou recompilés dans l'image
+node_modules/
+dist/
+.angular/
