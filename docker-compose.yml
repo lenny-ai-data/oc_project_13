@@ -15,11 +15,11 @@ services:
     # Port de l'hôte configurable dans .env, 8000 par défaut
     ports:
       - "${BACKEND_PORT:-8000}:8000"
-    # Clés lues dans .env, chemin du moteur installé dans l'image
+    # Clés lues dans .env (« :? » = obligatoire, le compose refuse de démarrer sans), chemin du moteur dans l'image
     environment:
-      - LICHESS_TOKEN=${LICHESS_TOKEN}
-      - MISTRAL_API_KEY=${MISTRAL_API_KEY}
-      - YOUTUBE_API_KEY=${YOUTUBE_API_KEY}
+      - LICHESS_TOKEN=${LICHESS_TOKEN:?à renseigner dans .env}
+      - MISTRAL_API_KEY=${MISTRAL_API_KEY:?à renseigner dans .env}
+      - YOUTUBE_API_KEY=${YOUTUBE_API_KEY:?à renseigner dans .env}
       - STOCKFISH_PATH=/usr/games/stockfish
       - MONGODB_URI=mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongodb:27017
       - MILVUS_URI=http://milvus:19530
@@ -41,9 +41,10 @@ services:
   # Mémoire de l'agent, joignable seulement depuis le réseau Docker (aucun port publié)
   mongodb:
     image: mongo:8.0
+    # Compte créé au premier démarrage seulement, sur un volume vide : obligatoire dès le premier lancement
     environment:
-      - MONGO_INITDB_ROOT_USERNAME=${MONGO_USER}
-      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD}
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_USER:?à renseigner dans .env}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD:?à renseigner dans .env}
     volumes:
       - mongo-data:/data/db
     # Prête quand elle répond à un ping (mongosh est fourni par l'image)
