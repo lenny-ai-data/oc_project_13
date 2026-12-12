@@ -26,9 +26,8 @@ P13/
 │       ├── chessboard/   # composant principal : échiquier, analyse et conseil de l'agent
 │       └── services/
 │           └── api.service.ts  # appels à l'API
-├── data/                 # articles collectés (non versionné)
 ├── tests/                # tests pytest, sans réseau
-├── docker-compose.yml    # services backend, mongodb, milvus (+ etcd, minio)
+├── docker-compose.yml    # services frontend, backend, mongodb, milvus (+ etcd, minio)
 ├── .env.example          # variables d'environnement à copier dans .env
 ├── pyproject.toml        # dépendances Python (uv)
 └── uv.lock
@@ -80,14 +79,16 @@ curl http://localhost:8000/api/v1/healthcheck
 
 Documentation interactive (Swagger) : http://localhost:8000/docs
 
-Constituer la base de connaissances du RAG (une fois, Milvus démarré) :
+Constituer la base de connaissances du RAG (une fois, services lancés), dans le conteneur backend :
 
 ```powershell
-# Collecte des articles Wikipédia FR dans data/wikipedia/articles.json (environ 5 min)
-uv run python backend/rag/collect_wikipedia.py
-# Découpage, embeddings mistral-embed et chargement dans Milvus (collection recréée)
-uv run --env-file .env python backend/rag/index_wikipedia.py
+# Collecte des articles Wikipédia FR dans data/wikipedia/articles.json du conteneur (environ 5 min)
+docker compose exec backend python backend/rag/collect_wikipedia.py
+# Découpage, embeddings mistral-embed et chargement dans Milvus (collection recréée, environ 30 s)
+docker compose exec backend python backend/rag/index_wikipedia.py
 ```
+
+La base reste dans le volume de Milvus : inutile de relancer ces commandes après un redémarrage.
 
 Les textes viennent de Wikipédia (licence CC BY-SA 4.0) : chaque extrait garde l'URL de son article.
 

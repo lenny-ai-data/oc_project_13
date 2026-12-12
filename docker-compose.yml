@@ -53,7 +53,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # Base vectorielle du RAG ; port publié pour lancer l'indexation depuis l'hôte
+  # Base vectorielle du RAG, remplie depuis le conteneur backend (aucun port publié)
   milvus:
     image: milvusdb/milvus:v3.0.7
     command: ["milvus", "run", "standalone"]
@@ -65,8 +65,6 @@ services:
       - MINIO_REGION=us-east-1
     volumes:
       - milvus-data:/var/lib/milvus
-    ports:
-      - "19530:19530"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
       interval: 30s
