@@ -6,17 +6,22 @@ Le projet complet est décrit dans le [README racine](../README.md).
 
 ## Lancer l'interface
 
-Prérequis : Node.js (testé avec la version 24).
+L'interface appelle l'API par des adresses relatives (`/api/v1/...`), relayées au backend par le serveur qui
+la sert.
+
+**Avec Docker** (démonstration) : `docker compose up -d --build` à la racine, voir le README racine.
+Le `Dockerfile` compile l'application avec Node 22, puis nginx sert les fichiers compilés sur http://localhost
+et relaie `/api` au service backend (`nginx.conf`).
+
+**En développement**, avec rechargement à chaud. Prérequis : Node.js (testé avec la version 24).
 
 ```powershell
 npm ci
 npm start
 ```
 
-L'interface est servie sur http://localhost:4200.
-
-Elle appelle l'API par des adresses relatives (`/api/v1/...`). Le serveur de développement les relaie vers
-le backend sur http://localhost:8000 (`proxy.conf.json`) : le backend doit donc être lancé, voir le README racine.
+L'interface est servie sur http://localhost:4200. Le serveur de développement relaie `/api` vers le backend
+sur http://localhost:8000 (`proxy.conf.json`) : les services Docker doivent donc être lancés.
 
 ## Origine
 
