@@ -1,6 +1,6 @@
 """Collecte des articles de Wikipédia FR sur les ouvertures d'échecs, via l'API MediaWiki.
 
-Lancement depuis la racine du projet : uv run python backend/rag/collect_wikipedia.py
+Lancement dans le conteneur backend : docker compose exec backend python backend/rag/collect_wikipedia.py
 """
 
 # --- IMPORT MODULES ----------------------------------

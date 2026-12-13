@@ -1,7 +1,7 @@
 """Indexation des articles Wikipédia dans Milvus : découpage par section, embeddings, insertion.
 
-Lancement depuis la racine du projet, Milvus démarré :
-uv run --env-file .env python backend/rag/index_wikipedia.py
+Lancement dans le conteneur backend, juste après la collecte :
+docker compose exec backend python backend/rag/index_wikipedia.py
 """
 
 # --- IMPORT MODULES ----------------------------------
