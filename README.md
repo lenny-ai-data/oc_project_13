@@ -101,27 +101,49 @@ L'application est alors ouverte sur :
   consultées, et vidéos YouTube proposées par l'agent, lisibles dans la page. La conversation est gardée
   jusqu'à la réinitialisation de la partie.
 
-## Positions pour la démonstration
+## Démonstration
 
-Coups à jouer sur l'échiquier depuis la position de départ (notation anglaise, celle des coups théoriques
-affichés) ; la FEN sert à tester les endpoints dans Swagger.
+Chacun des trois scénarios montre un rôle de l'agent en 1 à 3 coups. Réinitialiser la partie entre deux
+scénarios pour ouvrir une nouvelle conversation. Les coups sont en notation anglaise, celle des coups
+théoriques affichés ; l'agent répond en notation française (C = cavalier, F = fou, D = dame).
 
-| Position | Coups | Ce qu'elle montre |
-|---|---|---|
-| Défense Caro-Kann | 1.e4 c6 | nom de l'ouverture et coups des maîtres dès le 1er coup ; jouer la suite en cliquant les coups théoriques |
-| Partie espagnole | 1.e4 e5 2.Nf3 Nc6 3.Bb5 | conseil de l'agent sur une ouverture classique, avec ses vidéos |
-| Gambit dame refusé | 1.d4 d5 2.c4 e6 | même parcours sur une ouverture du pion dame |
-| Sicilienne Najdorf | 1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 a6 | l'agent consulte Lichess, Wikipédia et YouTube ; demander ensuite « Quel est le plan des Blancs après le coup que tu m'as conseillé ? » pour montrer la mémoire de la conversation |
-| Coup du berger | 1.e4 e5 2.Qh5 Nc6 3.Bc4 Nf6 | hors théorie : jauge Stockfish à mat en 1 (Qxf7#), que l'agent explique |
+### 1. L'agent croise ses sources
 
-FEN des positions :
+Jouer 1.e4 c5, puis cliquer sur le bouton de conseil.
+
+L'agent consulte de lui-même Lichess, Wikipédia et YouTube, en une dizaine de secondes. Il nomme la défense
+sicilienne, conseille 2.Cf3 en citant la part des maîtres qui le jouent, donne le lien de l'article et propose
+des vidéos, lisibles dans la page.
+
+### 2. L'agent choisit ses outils hors théorie
+
+Jouer 1.f3 e5 2.g4, puis cliquer sur le bouton de conseil.
+
+Aucune partie de maître ne contient cette position : le panneau des coups théoriques est vide et la jauge
+Stockfish penche pour les Noirs. L'agent appelle cette fois Stockfish au lieu de YouTube, trouve le mat en un
+coup Dh4# et explique l'erreur des Blancs.
+
+### 3. L'agent se souvient de la conversation
+
+Jouer 1.e4 e5 2.Qh5 et demander : « Mon adversaire sort déjà sa dame, je fais quoi ? ». L'agent reconnaît
+l'attaque Parham, conseille 2...Cc6 et met en garde contre le mat du berger.
+
+Jouer ensuite 2...Nc6 3.Bc4 et demander : « Quel coup m'avais-tu conseillé juste avant, et qu'est-ce que je
+joue maintenant ? ». L'agent reçoit seulement la position, sans les coups joués ni les messages précédents.
+S'il répond « je t'avais conseillé 2...Cc6, que tu as joué », il a donc relu la conversation gardée dans
+MongoDB. Il conseille ensuite 3...g6 et signale le piège 3...Cf6?? 4.Dxf7#.
+
+Contre-épreuve : réinitialiser, rejouer 1.e4 e5 2.Qh5 Nc6 3.Bc4 et poser la même question dans cette nouvelle
+conversation. Sans historique, l'agent ne peut pas savoir ce qu'il avait conseillé : il esquive la question ou
+invente un conseil (lors des essais : « je t'avais conseillé Fc4 »).
+
+FEN des positions, pour tester `POST /api/v1/agent` dans Swagger :
 
 ```
-Caro-Kann            rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2
-Partie espagnole     r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3
-Gambit dame refusé   rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3
-Sicilienne Najdorf   rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R w KQkq - 0 6
-Coup du berger       r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4
+1. Sicilienne        rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2
+2. Hors théorie      rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2
+3. Dame en h5        rnbqkbnr/pppp1ppp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2
+3. puis Fc4          r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3
 ```
 
 ## Endpoints
